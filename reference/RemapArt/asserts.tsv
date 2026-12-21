@@ -1,0 +1,210 @@
+code_va	file	line	message
+0x0040124a	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040129f	D:\Phoenix\Inc\tvector.h	373	Vector::pop_front: vector is read only
+0x004012e5	D:\Phoenix\Inc\tvector.h	217	Vector::erase: vector is read only
+0x0040134a	D:\Phoenix\Inc\tvector.h	199	Vector::decrement: vector is read only
+0x004013b1	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401405	D:\Phoenix\Inc\tvector.h	373	Vector::pop_front: vector is read only
+0x0040144a	D:\Phoenix\Inc\tvector.h	217	Vector::erase: vector is read only
+0x004014ae	D:\Phoenix\Inc\tvector.h	199	Vector::decrement: vector is read only
+0x0040163c	D:\Phoenix\Inc\tvector.h	365	Vector::push_back: vector is read only
+0x00401682	D:\Phoenix\Inc\tvector.h	191	Vector::increment: vector is read only
+0x004017f7	D:\Phoenix\Inc\tvector.h	365	Vector::push_back: vector is read only
+0x0040183d	D:\Phoenix\Inc\tvector.h	191	Vector::increment: vector is read only
+0x00401923	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401977	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401a63	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401abf	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401b12	D:\Phoenix\Inc\tvector.h	373	Vector::pop_front: vector is read only
+0x00401b57	D:\Phoenix\Inc\tvector.h	217	Vector::erase: vector is read only
+0x00401bbb	D:\Phoenix\Inc\tvector.h	199	Vector::decrement: vector is read only
+0x00401c40	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401cbb	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401e19	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401e7d	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401f03	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00401f56	D:\Phoenix\Inc\tvector.h	373	Vector::pop_front: vector is read only
+0x00401f9b	D:\Phoenix\Inc\tvector.h	217	Vector::erase: vector is read only
+0x00401fff	D:\Phoenix\Inc\tvector.h	199	Vector::decrement: vector is read only
+0x00402205	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040225a	D:\Phoenix\Inc\tvector.h	373	Vector::pop_front: vector is read only
+0x004022a0	D:\Phoenix\Inc\tvector.h	217	Vector::erase: vector is read only
+0x00402305	D:\Phoenix\Inc\tvector.h	199	Vector::decrement: vector is read only
+0x00402bb8	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00402c23	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00402c85	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00402cee	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00402fea	D:\Phoenix\Inc\tvector.h	418	Vector::resize: vector is read only
+0x00403038	D:\Phoenix\Inc\tvector.h	420	Vector::resize: don't own array; can't realloc
+0x0040405a	code\blkstrm.cpp		BlockStream::getCapabilities: Stream not open
+0x004040b4	code\blkstrm.cpp		BlockStream::getPosition: Stream not open
+0x00404120	code\blkstrm.cpp		BlockStream::setPosition: Stream not open
+0x0040416d	code\blkstrm.cpp		BlockStream::setPosition: Negative position
+0x00404228	code\blkstrm.cpp		BlockStream::flush: Stream not open
+0x004042c1	code\blkstrm.cpp	129	BlockStream::write: Stream not open
+0x00404355	code\blkstrm.cpp	145	BlockStream::write: Write passed end of block
+0x0040440d	code\blkstrm.cpp	170	BlockStream::read: Stream not open
+0x0040463b	code\blkstrm.cpp	246	BlockRWStream::open: Cannot open a block with undefined size on a stream that is not repositionable
+0x00404cae	code\filrstrm.cpp		FileRStream::FileRStream: Bad file Handle.
+0x00404e35	code\filrstrm.cpp		FileRStream::setFile: Bad file Handle.
+0x0040505c	code\filrstrm.cpp	221	FileRStream::write: Cannot write to read only stream.
+0x00405320	code\filstrm.cpp		FileRWStream::FileRWStream: Bad file Handle.
+0x00405488	code\filstrm.cpp		FileRWStream::FileRWStream: Bad file Handle.
+0x0040587d	code\filwstrm.cpp		FileWStream::setFile: Bad file Handle.
+0x004059e0	code\filwstrm.cpp		FileWStream::setFile: Bad file Handle.
+0x00405c48	code\filwstrm.cpp	229	FileWStream::read: Cannot read from write only stream.
+0x004061ac	code\lzhrstrm.cpp	235	LZHRStream::write: Can on read from LZHRStream.
+0x00407252	code\lzhwstrm.cpp	418	LZHWStream::setPosition: Cannot reposition LZHWStream.
+0x004072a4	code\lzhwstrm.cpp	430	LZHWStream::read: Can on write to LZHWStream.
+0x004075ad	code\memstrm.cpp	191	MemRWStream::read: Null pointer
+0x00407aeb	code\resManager.cpp		ResourceObject::construct: NULL resource object type.
+0x00407b2c	code\resManager.cpp		ResourceObject::construct: NON-NULL resource data pointer.
+0x0040814c	inc\tVector.h	278	Vector::begin: vector is read only
+0x00408237	inc\tVector.h	290	Vector::end: vector is read only
+0x00408709	code\resManager.cpp	453	ResourceManager::getFullPath: fileName is NULL
+0x00408741	code\resManager.cpp	454	ResourceManager::getFullPath: path is NULL
+0x004087d1	code\resManager.cpp	466	ResourceManager::getFullPath: fileName is NULL
+0x004089f2	code\resManager.cpp	517	ResourceManager::unlock: lock count is zero.
+0x00408f38	code\resManager.cpp	666	ResourceManager::purge: handle lock count is not ZERO.
+0x00409cf0	code\rlerstrm.cpp	148	RLERStream::write: Cannot write to RLERStream.
+0x0040a079	code\rlewstrm.cpp		RLEWStream::setPosition: Cannot reposition RLEWStream.
+0x0040a3d4	code\rlewstrm.cpp	294	RLEWStream::read: Cannot read from RLEWStream.
+0x0040a800	code\streamio.cpp	178	StreamIO::write(const char*): String longer than 255 char.
+0x0040acf8	code\volstrm.cpp	223	VolumeStream::createMap: MapViewOfFile failed.
+0x0040ad22	code\volstrm.cpp	226	VolumeStream::createMap: CreateFileMapping failed.
+0x0040adeb	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040ae49	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040af0b	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040af66	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040b31c	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040b757	code\volstrm.cpp	668	VolumeRWStream::openVolume: Attempt to open volume of obsolete format.
+0x0040b8b4	inc\tVector.h	180	Vector::setSize: vector is read only
+0x0040b94a	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040b9af	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040ba0e	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040bbab	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040bc13	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040bca3	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040bd7e	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040bdf8	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040bea4	inc\tVector.h	326	Vector::erase: vector is read only
+0x0040bef7	inc\tVector.h	217	Vector::erase: vector is read only
+0x0040bf5f	inc\tVector.h	199	Vector::decrement: vector is read only
+0x0040bfdc	inc\tVector.h	326	Vector::erase: vector is read only
+0x0040c02f	inc\tVector.h	217	Vector::erase: vector is read only
+0x0040c097	inc\tVector.h	199	Vector::decrement: vector is read only
+0x0040c10a	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c16b	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c1d6	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c235	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c2b8	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c31b	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c3bc	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040c406	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040c45a	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c4b9	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040c4fc	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040c565	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c5c5	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040c608	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040c713	inc\tVector.h	180	Vector::setSize: vector is read only
+0x0040c772	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040c85e	inc\tVector.h	180	Vector::setSize: vector is read only
+0x0040c8c9	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040cc02	code\volstrm.cpp	1232	VolumeRWStream::getCapabilities: return value undefined when no file is open.
+0x0040cc54	code\volstrm.cpp	1241	VolumeRWStream::getPosition: return value undefined when no file is open.
+0x0040cde3	inc\tVector.h	278	Vector::begin: vector is read only
+0x0040ce59	inc\tVector.h	290	Vector::end: vector is read only
+0x0040cf8a	code\volstrm.cpp	1343	VolumeRStream::openVolume: Attempt to open volume of obsolete format.
+0x0040d0b7	inc\tVector.h	180	Vector::setSize: vector is read only
+0x0040d147	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040d1ac	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040d20b	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040d2e9	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040d5c8	inc\tVector.h	278	Vector::begin: vector is read only
+0x0040d64d	inc\tVector.h	290	Vector::end: vector is read only
+0x0040d6ab	inc\tVector.h	290	Vector::end: vector is read only
+0x0040d793	inc\tVector.h	326	Vector::erase: vector is read only
+0x0040d7e4	inc\tVector.h	217	Vector::erase: vector is read only
+0x0040d84b	inc\tVector.h	199	Vector::decrement: vector is read only
+0x0040d955	inc\tVector.h	357	Vector::push_front: vector is read only
+0x0040d998	inc\tVector.h	207	Vector::insert: vector is read only
+0x0040d9db	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040da8f	inc\tVector.h	278	Vector::begin: vector is read only
+0x0040db12	inc\tVector.h	290	Vector::end: vector is read only
+0x0040dc96	code\volstrm.cpp	1785	VolumeRStream::getCapabilities: return value undefined when no file is open.
+0x0040dce8	code\volstrm.cpp	1794	VolumeRStream::getPosition: return value undefined when no file is open.
+0x0040dd48	code\volstrm.cpp	1809	VolumeRStream::write: cannot write to a read-only stream.
+0x0040ddc1	inc\tVector.h	278	Vector::begin: vector is read only
+0x0040de23	inc\tVector.h	290	Vector::end: vector is read only
+0x0040df94	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040e0ef	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040e132	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040e5a1	inc\tVector.h	407	Vector::reserve: vector is read only
+0x0040e612	inc\tVector.h	418	Vector::resize: vector is read only
+0x0040e660	inc\tVector.h	420	Vector::resize: don't own array; can't realloc
+0x0040e7ee	inc\tVector.h	418	Vector::resize: vector is read only
+0x0040e83c	inc\tVector.h	420	Vector::resize: don't own array; can't realloc
+0x0040e9c6	inc\tVector.h	418	Vector::resize: vector is read only
+0x0040ea14	inc\tVector.h	420	Vector::resize: don't own array; can't realloc
+0x0040ec3f	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040ec84	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040ed29	inc\tVector.h	180	Vector::setSize: vector is read only
+0x0040edcd	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040f26f	code\PERSIST.CPP	255	Base::openDictionary:  Dictionary previously open
+0x0040f334	code\PERSIST.CPP	262	Base::closeDictionary:  Dictionary not open
+0x0040f397	inc\tVector.h	251	Vector::clear: vector is read only
+0x0040f621	code\PERSIST.CPP	326	Base::load:  Attempt to load dictionary object with no dictionary
+0x0040f697	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040f6f1	code\PERSIST.CPP	332	Base::load:  Attempt to load object not in dictionary
+0x0040f8ae	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040f8f6	inc\tVector.h	191	Vector::increment: vector is read only
+0x0040fa0a	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x0040fb48	inc\tVector.h	365	Vector::push_back: vector is read only
+0x0040fb90	inc\tVector.h	191	Vector::increment: vector is read only
+0x0041039a	inc\tVector.h	418	Vector::resize: vector is read only
+0x004103e8	inc\tVector.h	420	Vector::resize: don't own array; can't realloc
+0x00410533	code\g_bitmap.cpp		GFXBitmap::create: invalid parameters
+0x00410876	code\g_bitmap.cpp	133	GFXBitmap::createSubBitmap: NULL argument not allowed for in_bmp.
+0x004108af	code\g_bitmap.cpp	134	GFXBitmap::createSubBitmap: NULL argument not allowed for in_r.
+0x00410912	code\g_bitmap.cpp	138	GFXBitmap::createSubBitmap: invalid parameters.
+0x00410d75	code\g_bitmap.cpp	243	GFXBitmap::read: Unable to load bitmap %s, CreateFile for reading failed.
+0x00410dfc	code\g_bitmap.cpp	249	GFXBitmap::read: Error reading bitmap %s
+0x00411004	code\g_bitmap.cpp	306	GFXBitmap::read: Header size different than expected.
+0x00411064	code\g_bitmap.cpp	309	GFXBitmap::read: incorrect file version.
+0x0041113e	code\g_bitmap.cpp	336	GFXBitmap::read: Bad GFXBitamp format: 'data' chunk before 'head'.
+0x004111cd	code\g_bitmap.cpp	355	GFXBitmap::read: not a GFXBitmap.
+0x004113fb	code\g_bitmap.cpp	430	GFXBitmap::read: Unable to load bitmap, NEW failed.
+0x00411565	code\g_bitmap.cpp	483	GFXBitmap::write: failed to open file %s
+0x004119d8	code\g_bitmap.cpp	664	GFXBitmap::write: IO error writing bitamp
+0x00411d58	code\g_barray.cpp	153	GFXBitmapArray::getRealIndex: in_index out of range
+0x00411ef9	code\g_barray.cpp	266	GFXBitmapArray::load: Unable to open file %s, CreateFile for reading failed.
+0x00412063	code\g_barray.cpp	323	GFXBitmapArray::read: Header size different than expected.
+0x004120c3	code\g_barray.cpp	326	GFXBitmapArray::read: incorrect file version.
+0x00412110	code\g_barray.cpp	331	GFXBitmapArray::read: new failed on %d bytes
+0x0041216a	code\g_barray.cpp	341	GFXBitmapArray::read: new failed on %d bytes
+0x004121e5	code\g_barray.cpp	353	GFXBitmapArray::read: new failed on %d bytes
+0x00412259	code\g_barray.cpp	361	GFXBitmapArray::read: more bitmaps in array file than header claimed.
+0x004122b7	code\g_barray.cpp	371	GFXBitmapArray::read: not a GFXBitmapArray.
+0x00412315	code\g_barray.cpp	378	GFXBitmapArray::read: bitmaps in array file does not match header.
+0x00412475	code\g_barray.cpp	439	GFXBitmapArray::write: failed to open file %s
+0x0041265e	code\g_barray.cpp	505	GFXBitmapArray::write: NULL bitmap pointer in array.
+0x00412701	code\g_barray.cpp	540	GFXBitmapArray::getSaveSize: NULL bitmap pointer in array.
+0x00412e05	code\g_font.cpp	201	GFXFont::getStrWidth:  null string
+0x00413281	code\g_font.cpp	598	GFXFont::load: Unable to load font %s, CreateFile for reading failed.
+0x0041349d	code\g_font.cpp	783	GFXFont::write: Unable to write font %s, CreateFile for writing failed.
+0x00413533	code\g_font.cpp	794	GFXFont::write: Unable to write font %s, StreamIO for writing failed.
+0x0041370c	code\g_font.cpp	978	GFXObsoleteFont::read:  Attempt to load an obsolete font.
+0x00413e11	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00413ea7	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x004140ba	D:\Phoenix\Inc\tvector.h	180	Vector::setSize: vector is read only
+0x00414122	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00414584	code\g_pal.cpp	338	GFXPalette::read: Unable to open file %s, CreateFile for reading failed.
+0x0041460f	code\g_pal.cpp	344	GFXPalette::read: error reading palette %s
+0x004147b2	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00414e52	code\g_pal.cpp	671	GFXPalette::readMSPal: This is not a Microsoft palette.
+0x00414ed9	code\g_pal.cpp	699	GFXFont::write: Unable to write font %s, CreateFile for writing failed.
+0x00414f4c	code\g_pal.cpp	706	GFXPalette::write: error writing palette %s
+0x00415066	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x0041542e	D:\Phoenix\Inc\tvector.h	418	Vector::resize: vector is read only
+0x0041547c	D:\Phoenix\Inc\tvector.h	420	Vector::resize: don't own array; can't realloc

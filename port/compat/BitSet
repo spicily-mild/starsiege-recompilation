@@ -1,0 +1,2 @@
+/* Borland 5.02 ships the Rogue Wave STL <bitset>; engine/common/AI/Inc/BayesChance.h includes it as <BitSet> but uses
+   nothing of it (no bitset name in BayesChance.h/.cpp). libc++ has no C++98 mode, so this stays empty. */

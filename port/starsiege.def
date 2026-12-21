@@ -1,0 +1,11 @@
+; Exports of the clang build: the same eight names, spelled as the stock 1.004 exe exports them (llvm-readobj --coff-exports).
+; Left: the exported name; right: the symbol in the clang link (C name without the i386 underscore).
+EXPORTS
+  "@__lockDebuggerData$qv" = port_lockDebuggerData
+  "@__unlockDebuggerData$qv" = port_unlockDebuggerData
+  __DebuggerHookData = port_DebuggerHookData DATA
+  __GetExceptDLLinfo = port_GetExceptDLLinfo
+  ___CPPdebugHook = port_CPPdebugHook DATA
+  _m_Point3F_len = m_Point3F_len
+  _m_Point3F_lenf = m_Point3F_lenf
+  _m_Point3F_normalizef = m_Point3F_normalizef

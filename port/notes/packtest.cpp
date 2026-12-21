@@ -1,0 +1,24 @@
+#include <windows.h>
+#include <mmsystem.h>
+#include <mmreg.h>
+#include <commdlg.h>
+#include <winsock.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <io.h>
+#include <direct.h>
+#include <malloc.h>
+#include <math.h>
+#include <float.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <GL/gl.h>
+#include <GL/glu.h>
+#include <vfw.h>
+#include <shlobj.h>
+#include <process.h>
+int main(){return 0;}

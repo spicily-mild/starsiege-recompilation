@@ -1,0 +1,28 @@
+# name	regex (Python, multi-line)	replacement	what it is for
+event-temporary	^([ \t]*)(\w+Event)\s+(\w+)\(([^;\n]*)\);\n[ \t]*([^;\n]*?)processEvent\(\s*&\3\s*\);	\1\5processEvent( &\2(\4) );	an event built as a named local and passed once -> a temporary passed by address
+minus-assign	\b([A-Za-z_][\w.\[\]>-]*)\s*=\s*\1\s*([-+*])\s*([^;\n]+);	\1 \2= \3;	x = x - c  ->  x -= c (loads c first)
+assign-expanded	\b([A-Za-z_][\w.\[\]>-]*)\s*([-+*])=\s*([^;\n]+);	\1 = \1 \2 \3;	x -= c  ->  x = x - c (loads x first)
+bit-float	\*\(\s*(?:Int32|UInt32|int)\s*\*\s*\)\s*&\s*([\w.\[\]>-]+)\s*=\s*0x0*3f800000\s*;	\1 = 1.0f;	a float set through its bit pattern (1.0) -> the float literal
+manager-compare-swap	SimGame::get\(\)->getManager\(\s*SimGame::SERVER\s*\)\s*(==|!=)\s*getManager\(\)	getManager() \1 SimGame::get()->getManager( SimGame::SERVER )	server test with the operands the other way round (the original reloads the member)
+manager-compare-swap-back	\bgetManager\(\)\s*(==|!=)\s*SimGame::get\(\)->getManager\(\s*SimGame::SERVER\s*\)	SimGame::get()->getManager( SimGame::SERVER ) \1 getManager()	the reverse of manager-compare-swap
+no-volatile	\bvolatile[ \t]+		a `volatile` local makes Borland load every call's second argument before its first, function-wide: it is never the original's
+plain-delete	if[ \t]*\([ \t]*([A-Za-z_][\w.>-]*)[ \t]*\)[ \t\n]*delete[ \t]+\1[ \t]*;	delete \1;	`if( p ) delete p;` tests twice (delete tests for null itself): the original has one test
+inv-two-pi	\b0\.1591549430918953\d*[Ll]?\b	( 1.0L / ( 2.0L * M_PI ) )	1/(2 pi) written as a decimal: the original folds the expression, which differs in the low bits
+point-copy	([A-Za-z_][\w.>\[\]-]*)\.x[ \t]*=[ \t]*([A-Za-z_][\w.>\[\]-]*)\.x;[ \t\n]*\1\.y[ \t]*=[ \t]*\2\.y;	\1 = \2;	`a.x = b.x; a.y = b.y;` copies two fields apart: the original copies the Point2I whole
+point-apart	\b(Point2I|Point3F|Point2F)[ \t]+([a-z]\w*)[ \t]*=[ \t]*([A-Za-z_][\w.>\[\]-]*);	\1 \2; \2 = \3;	a point initialised from another lets Borland share the loads: the original declares it and assigns it apart (HudMtrTimer::onRender)
+atoi	\batol\(	atoi(	the original calls atoi where we wrote atol (ChatDispatcher::routeMessage): same bytes, another callee
+bits-one	asBits\(\s*([\w.>\[\]-]+)\s*\)\s*=\s*0x0*3[fF]800000(?:UL|ul|U|L)?\s*;	\1 = 1.0f;	a float stored through its bit pattern: the original has the plain float store (Tank::updateGroundLocomotionState, Herc::updateAimingLocomotionStateB)
+bits-minus-one	asBits\(\s*([\w.>\[\]-]+)\s*\)\s*=\s*0x[bB][fF]800000(?:UL|ul|U|L)?\s*;	\1 = -1.0f;	a float stored through its bit pattern: the original has the plain float store (Tank::updateGroundLocomotionState, Herc::updateAimingLocomotionStateB)
+bits-zero	asBits\(\s*([\w.>\[\]-]+)\s*\)\s*=\s*0(?:x0+)?(?:UL|ul|U|L)?\s*;	\1 = 0.0f;	a float stored through its bit pattern: the original has the plain float store (Tank::updateGroundLocomotionState, Herc::updateAimingLocomotionStateB)
+bits-copy	asBits\(\s*([\w.>\[\]-]+)\s*\)\s*=\s*asBits\(\s*([\w.>\[\]-]+)\s*\)\s*;	\1 = \2;	a float stored through its bit pattern: the original has the plain float store (Tank::updateGroundLocomotionState, Herc::updateAimingLocomotionStateB)
+zero-point	Point3F[ \t]+zero(?:\([ \t]*0(?:\.0f?)?[ \t]*,[ \t]*0(?:\.0f?)?[ \t]*,[ \t]*0(?:\.0f?)?[ \t]*\))?;[ \t\n]*((?:[^;{}]*?))==[ \t]*zero\b	\1== Point3F( 0, 0, 0 )	a point compared with a named zero: the original compares with the temporary Point3F( 0, 0, 0 ) (ssAiUpdateFacingFromVelocity)
+bitmap-array-local	GFXBitmapArray[ \t]*&[ \t]*(\w+)[ \t]*=[ \t]*\*[ \t]*([\w.>-]+);([^;{}]*?)\b\1\.getBitmap\(	\3\2->getBitmap(	a reference local for a bitmap array hides the original order (array in esi before the test): call getBitmap on the member (GuiButton::drawCheckBoxBitmap)
+plus-assign-commuted	([\w.>\[\]-]+)[ \t]*=[ \t]*([^;=+]+?)[ \t]*\+[ \t]*\1[ \t]*;	\1 += \2;	x = v + x for an accumulated field: the original has the compound form (ESDamage::buildShapeNodeAndSequenceLists 0x0046509c: `containee->weight += c->value;` -> MATCH)
+minus-one-below-zero	([\w.>\[\]()-]+?)[ \t]*-[ \t]*1[ \t]*<[ \t]*0	\1 < 1	`dec r; jge` with no `test`: bcc32 turns `cmp r,1` into `dec r` when r is not used again, so the source compares with 1 (ssApplyEnabledStateChange 0x0046abd0: `touchList.size() < 1`)
+size-zero-below-one	\.size\(\)[ \t]*==[ \t]*0	.size() < 1	`dec r; jge` after a count load where ours has `test r,r; jne`: the count compared with 1 (ssApplyEnabledStateChange 0x0046abd0)
+atol-atoi	\(\s*(?:Int32|int|long)\s*\)\s*atol\s*\(	atoi(	the original calls atoi where ours casts atol (ChatScheduler::routeMessage, parseActionTag)
+atol-atoi-bare	\batol\s*\(	atoi(	the original calls atoi where ours calls atol
+atoi-atol	\batoi\s*\(	atol(	the reverse of atol-atoi
+call-result-dword	\b(?:const\s+)?(?:Int32|int|long)(\s+\w+\s*=\s*[^;=?]*\([^;]*\)\s*;)	DWORD\1	a call result stored in a local of the other signedness is a conversion: every value the statement mentions is then kept out of EAX/EDX/ECX (the call constraint), so a pointer dying at the call lives in a callee-saved register (showScanMovie, HudMtrWeapDisplay::onAdd, ssRecordPacketEvent -> MATCH)
+call-result-uint32	\b(?:const\s+)?(?:Int32|int|long)(\s+\w+\s*=\s*[^;=?]*\([^;]*\)\s*;)	UInt32\1	as call-result-dword, spelled UInt32
+call-result-signed	\b(?:const\s+)?(?:DWORD|UInt32|unsigned int|unsigned long|unsigned)(\s+\w+\s*=\s*[^;=?]*\([^;]*\)\s*;)	Int32\1	the reverse of call-result-dword

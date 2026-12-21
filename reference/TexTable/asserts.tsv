@@ -1,0 +1,70 @@
+code_va	file	line	message
+0x0040186f	D:\Phoenix\Inc\ts_Material.h	433	TS::MaterialList::getMaterial: Material index out of range.
+0x004018e2	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x00402ba9	inc\tVector.h	418	Vector::resize: vector is read only
+0x00402bfd	inc\tVector.h	420	Vector::resize: don't own array; can't realloc
+0x004036b7	code\blkstrm.cpp		BlockStream::getCapabilities: Stream not open
+0x00403713	code\blkstrm.cpp		BlockStream::getPosition: Stream not open
+0x00403788	code\blkstrm.cpp		BlockStream::setPosition: Stream not open
+0x004037de	code\blkstrm.cpp		BlockStream::setPosition: Negative position
+0x004038db	code\blkstrm.cpp		BlockStream::flush: Stream not open
+0x00403980	code\blkstrm.cpp	129	BlockStream::write: Stream not open
+0x00403a3e	code\blkstrm.cpp	145	BlockStream::write: Write passed end of block
+0x00403b24	code\blkstrm.cpp	170	BlockStream::read: Stream not open
+0x00403de6	code\blkstrm.cpp	246	BlockRWStream::open: Cannot open a block with undefined size on a stream that is not repositionable
+0x00404396	code\filrstrm.cpp		FileRStream::FileRStream: Bad file Handle.
+0x0040465d	code\filrstrm.cpp	221	FileRStream::write: Cannot write to read only stream.
+0x004048ee	code\filwstrm.cpp		FileWStream::setFile: Bad file Handle.
+0x00404b45	code\filwstrm.cpp	229	FileWStream::read: Cannot read from write only stream.
+0x00404db6	code\resManager.cpp	525	ResourceManager::unlock: lock count is zero.
+0x00405a18	code\PERSIST.CPP	326	Base::load:  Attempt to load dictionary object with no dictionary
+0x00405a93	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x00405af1	code\PERSIST.CPP	332	Base::load:  Attempt to load object not in dictionary
+0x00405cf7	inc\tVector.h	365	Vector::push_back: vector is read only
+0x00405d3e	inc\tVector.h	191	Vector::increment: vector is read only
+0x00405e87	inc\tVector.h	387	Vector::operator[]: vector is read only
+0x00405fdd	inc\tVector.h	365	Vector::push_back: vector is read only
+0x00406025	inc\tVector.h	191	Vector::increment: vector is read only
+0x00406580	code\g_bitmap.cpp		GFXBitmap::create: invalid parameters
+0x00406b72	code\g_bitmap.cpp	306	GFXBitmap::read: Header size different than expected.
+0x00406bd4	code\g_bitmap.cpp	309	GFXBitmap::read: incorrect file version.
+0x00406cde	code\g_bitmap.cpp	336	GFXBitmap::read: Bad GFXBitamp format: 'data' chunk before 'head'.
+0x00406d93	code\g_bitmap.cpp	355	GFXBitmap::read: not a GFXBitmap.
+0x00407072	code\g_bitmap.cpp	433	GFXBitmap::read: Unable to load bitmap, NEW failed.
+0x004076e3	code\g_bitmap.cpp	668	GFXBitmap::write: IO error writing bitamp
+0x00407dfa	code\g_barray.cpp	323	GFXBitmapArray::read: Header size different than expected.
+0x00407e5d	code\g_barray.cpp	326	GFXBitmapArray::read: incorrect file version.
+0x00407eb8	code\g_barray.cpp	331	GFXBitmapArray::read: new failed on %d bytes
+0x00407f1e	code\g_barray.cpp	341	GFXBitmapArray::read: new failed on %d bytes
+0x00407fb3	code\g_barray.cpp	353	GFXBitmapArray::read: new failed on %d bytes
+0x00408033	code\g_barray.cpp	361	GFXBitmapArray::read: more bitmaps in array file than header claimed.
+0x0040809f	code\g_barray.cpp	371	GFXBitmapArray::read: not a GFXBitmapArray.
+0x00408105	code\g_barray.cpp	378	GFXBitmapArray::read: bitmaps in array file does not match header.
+0x00408403	code\g_barray.cpp	505	GFXBitmapArray::write: NULL bitmap pointer in array.
+0x004084d3	code\g_barray.cpp	540	GFXBitmapArray::getSaveSize: NULL bitmap pointer in array.
+0x00409070	code\g_font.cpp	201	GFXFont::getStrWidth:  null string
+0x00409715	code\g_font.cpp	978	GFXObsoleteFont::read:  Attempt to load an obsolete font.
+0x00409bb7	D:\Phoenix\Inc\tvector.h	180	Vector::setSize: vector is read only
+0x00409c3a	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00409d32	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00409da5	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00409e11	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x00409e8d	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x0040a17f	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x0040a9c9	code\g_pal.cpp	671	GFXPalette::readMSPal: This is not a Microsoft palette.
+0x0040aae5	D:\Phoenix\Inc\tvector.h	278	Vector::begin: vector is read only
+0x0040ae95	D:\Phoenix\Inc\tvector.h	418	Vector::resize: vector is read only
+0x0040aee9	D:\Phoenix\Inc\tvector.h	420	Vector::resize: don't own array; can't realloc
+0x0040b971	code\ts_material.cpp	157	TS::Material::unload: invalid material type
+0x0040bc1d	code\ts_material.cpp	374	TS::MaterialList::setSize: must call unload first
+0x0040bc8e	D:\Phoenix\Inc\tvector.h	180	Vector::setSize: vector is read only
+0x0040bd25	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040be26	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040bece	code\ts_material.cpp	463	TS::MaterialList::read: must call unlock first
+0x0040bf82	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040c05e	D:\Phoenix\Inc\tvector.h	387	Vector::operator[]: vector is read only
+0x0040c3bf	D:\Phoenix\Inc\tvector.h	407	Vector::reserve: vector is read only
+0x0040c441	D:\Phoenix\Inc\tvector.h	418	Vector::resize: vector is read only
+0x0040c495	D:\Phoenix\Inc\tvector.h	420	Vector::resize: don't own array; can't realloc
+0x0040c681	D:\Phoenix\Inc\tvector.h	418	Vector::resize: vector is read only
+0x0040c6d5	D:\Phoenix\Inc\tvector.h	420	Vector::resize: don't own array; can't realloc

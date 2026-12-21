@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.claude/
+core
+ssm.*.json
+.tools/
+# Not in this repository: game executables, prebuilt objects and libraries, build output.
+# Get reference/exe/, the three src/**/rbobj/*.obj and .tools/darkstar/ from the upstream tree (see port/README.md).
+*.exe
+*.dll
+*.lib
+*.obj
+*.res
+/build/
