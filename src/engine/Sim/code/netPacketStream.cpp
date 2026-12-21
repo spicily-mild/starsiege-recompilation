@@ -46,16 +46,23 @@ PacketStream::PacketStream(DNet::VC *vc, Mode mode, const char *recordFileName)
 
 PacketStream::~PacketStream()
 {
-   if (noteList)
+   // stable build: every head still on the list, not only the newest (the heads are chained by
+   // nextPacket).  After VCProtocol::flushNotifies has run on the whole window the list is empty; this
+   // frees only the stream's own heads and notes (the clients, and so their keys, are gone by now).
+   while (noteList)
+#line 50
    {
-      PacketNotify *walk = noteList->noteList;
+      PacketNotifyHead *head = noteList;
+      noteList = head->nextPacket;
+      PacketNotify *walk = head->noteList;
+#line 52
       while(walk)
       {
          PacketNotify *tmp = walk->nextNotify;
          delete walk;
          walk = tmp;
       }
-      delete noteList;
+      delete head;
    }
 
    while(freeNotifyList)
@@ -222,6 +229,16 @@ void PacketStream::handlePacket(BYTE *data, int len)
    {
       curRate.updateDelay = bstream.readInt(10);
       curRate.packetSize = bstream.readInt(10);
+      // stable build: the peer's echo of the agreed rate is held to this end's own offer, as the max-rate
+      // block below already is (a stock peer's agreed values lie inside it); a delay of 0 would divide by
+      // zero in checkPacketSend.
+      if(curRate.updateDelay < maxRate.updateDelay)
+         curRate.updateDelay = maxRate.updateDelay;
+      if(curRate.packetSize > maxRate.packetSize)
+         curRate.packetSize = maxRate.packetSize;
+      if(curRate.updateDelay < 1)
+         curRate.updateDelay = 1;
+#line 225
    }
    if(bstream.readFlag())
    {

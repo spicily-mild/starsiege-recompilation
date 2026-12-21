@@ -310,8 +310,17 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                      case 'R':
                      {   
                         int spaceCount = max(0, atoi(&argBuffer[1]));
+                        //stable build: a margin that leaves less than one character of room (or overflows
+                        //the int, e.g. <L99999999>) is ignored.  Chat text comes from other players; memstar
+                        //(ExeFixes.cpp isAboveThreshold) refuses <L> above 45 and <R> above 15 the same way.
+                        if (spaceCount > width)
+                           break;
+#line 313
                         if (argBuffer[0] == 'l' || argBuffer[0] == 'L')
                         {
+                           if (hardRightEdge - spaceWidth * spaceCount < minWidth)
+                              break;
+#line 315
                            //no clamp against width - minWidth
                            hardLeftEdge = spaceWidth * spaceCount;
                            if (bmpLeftBottom > 0 && curOffset.y < bmpLeftBottom)
@@ -326,6 +335,9 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                         }
                         else
                         {
+                           if (width - 1 - spaceWidth * spaceCount - hardLeftEdge < minWidth)
+                              break;
+#line 329
                            //no clamp against minWidth + 1
                            hardRightEdge = width - 1 - (spaceWidth * spaceCount);
                            if (bmpRightBottom > 0 && curOffset.y < bmpRightBottom)

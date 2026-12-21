@@ -292,7 +292,10 @@ const char * FearMissionPlugin::consoleCallback( CMDConsole *, int id, int argc,
             int count = 1;
             do 
             {
-               sprintf(strname, "%s%d", argv[1], count);
+               // stable build: the name part is bounded (strname is 255 bytes;
+               //  a count needs at most 11), stock had no bound
+               sprintf(strname, "%.200s%d", argv[1], count);
+#line 296
                count++;
             }
             while( serverManager->findObject( strname ) );
@@ -310,8 +313,14 @@ const char * FearMissionPlugin::consoleCallback( CMDConsole *, int id, int argc,
                   {
                      if(!serverManager->addObject( simObj ))
                      {
+                        // stable build: stock 'break'ed past the unlock below and
+                        //  left the server manager locked (addObject has already
+                        //  queued the object's deletion)
+#line 313
                         console->printf("ME::CreateObject: failed on addObject");
-                        break;
+                        serverManager->unlock();
+                        return("0");
+#line 315
                      }
                      
                      serverManager->assignName( simObj, strname );
@@ -349,6 +358,15 @@ const char * FearMissionPlugin::consoleCallback( CMDConsole *, int id, int argc,
                         serverManager->unlock();
                         return(avar("%d", simObj->getId()));
                      }
+                  }
+                  else
+                  {
+                     // stable build: a class that is no SimObject cannot be placed;
+                     //  stock said nothing.  The object is not deleted: Persistent::Base
+                     //  has no virtual destructor, so a delete here would skip the
+                     //  class's own destructor; the small leak is the safe choice
+                     console->printf("ME::CreateObject: class %s is not a SimObject", argv[2]);
+#line 352
                   }
                }
                else

@@ -350,6 +350,19 @@ void EventManager::readPacket(BitStream *bstream, DWORD)
       {
          if(seq != nextRecvSeq)
          {
+            // stable build: the waiting list is held to the 7-bit sequence space.  A stock sender keeps at
+            // most 126 guaranteed events past its last acked one (writePacket), each sequence number once,
+            // so at most 126 wait here; a list that already holds 127 is a peer outside the protocol.
+            int waiting = 0;
+            for(EventLink *w = waitSeqEvents; w; w = w->nextEvent)
+               waiting++;
+            if(waiting >= 127)
+            {
+               delete evt;
+               setLastError("Invalid packet.");
+               return;
+            }
+#line 353
             EventLink *ev = allocEventLink();
             ev->seqCount = seq;
             ev->evt = evt;

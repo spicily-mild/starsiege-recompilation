@@ -925,7 +925,10 @@ int yyssize = YYSSIZE;
 #define yyclearin	CMDchar = -1
 #endif
 #define YYACCEPT	YYRETURN(0)
-#define YYABORT		YYRETURN(1)
+/* stable build: an abort frees what the value stack and the lookahead still own (yyFreeOnAbort below);
+   retail 1.000 (CMDparse 0x5CEB04) and 1.004 returned and left those nodes and strings allocated. */
+#define YYABORT		{ yyFreeOnAbort(yyv, (int) (yypv - yyv)); YYRETURN(1); }
+#line 114
 #define YYRECOVERING()	(yyerrflag != 0)
 #ifdef YYALLOC
 #define YYRETURN(val)	{ retval = (val); goto yyReturn; }
@@ -968,6 +971,59 @@ int yyssize = YYSSIZE;
 YYSTYPE	yyval;				/* $ */
 YYSTYPE	*yypvt;				/* $n */
 YYSTYPE	CMDlval;				/* CMDlex() sets this */
+
+/* stable build: what each value-stack slot owns, so a syntax error frees the half-built statement.
+   Retail 1.000 (CMDparse 0x5CEB04) and 1.004 left every node on the value stack, and a string
+   lookahead, allocated on each syntax error (evaluate() deletes only statementList).
+   The type numbers are YY_Types (gram.y %union); yyFreeRuleType[internal rule] is
+   yyRules[yyrmap[rule]].type, generated from those two YYDEBUG tables (which this build leaves out).
+   Only STRATOM among the tokens owns memory (scan.l: new char[]).  Empty rules (program, statement_list)
+   set their value to nil, and every rule of a struct type sets each field, so no slot holds a stale or
+   shared pointer.  Fixed-size stacks only (no YYDYNAMIC/YYALLOC in this build). */
+enum { YYF_none = 0, YYF_str = 4, YYF_decl = 6, YYF_stmt = 7, YYF_expr = 8, YYF_odcl = 9, YYF_slist = 10,
+       YYF_slot = 11, YYF_var = 12, YYF_asn = 13 };
+static const unsigned char yyFreeRuleType[] = {
+	 0,  0,  0,  9,  9,  9,  7,  7,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,
+	 8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8, 11, 11, 13, 13,
+	13, 13, 13, 13, 13, 13, 13, 13,  8,  8,  8,  8,  8,  8,  8, 10, 10, 10, 10, 10,
+	10, 10,  8,  8,  8,  8,  8,  8,  8,  8,  8, 13, 13, 11,  8,  8,  8,  8,  8,  8,
+	 8,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7,  7, 12, 12,  7,  7,  7,  7,  7,  7,
+	 7,  7,  7,  7,  7,  7,  7,  7,  6,  6,  6,  7,  7,  7,  7,  7,  0,  0,
+};
+static unsigned char yyvFreeType[YYSSIZE + 1];	/* parallel to yyv */
+
+static void yyFreeValue(YYSTYPE &val, int type)
+{
+	switch (type) {
+	case YYF_str:	delete [] val.str; break;
+	case YYF_decl:	delete val.decl; break;
+	case YYF_stmt:	delete val.stmt; break;
+	case YYF_expr:	delete val.expr; break;
+	case YYF_slist:	delete val.slist; break;
+	case YYF_var:	delete val.var; break;
+	case YYF_odcl:	delete val.odcl.slots; delete val.odcl.decls; break;
+	case YYF_slot:	delete val.slot.object; delete val.slot.array1; delete val.slot.array2; break;
+	case YYF_asn:	delete val.asn.expr; break;
+	}
+}
+
+static void yyFreeSlot(YYSTYPE *v, int i)
+{
+	yyFreeValue(v[i], yyvFreeType[i]);
+	yyvFreeType[i] = YYF_none;
+}
+
+static void yyFreeOnAbort(YYSTYPE *v, int top)
+{
+	for (int i = top; i >= 1; i--)
+		yyFreeSlot(v, i);
+	if (CMDchar == STRATOM) {	/* a string read as lookahead and never shifted */
+		delete [] CMDlval.str;
+		CMDlval.str = NULL;
+		CMDchar = -1;
+	}
+}
+#line 156
 
 int	CMDchar,				/* current token */
 	yyerrflag,			/* error flag */
@@ -1125,6 +1181,8 @@ int CMDparse()
 	register short		yystate;	/* current state */
 	register YYSTYPE	*yypv;		/* top of value stack */
 	register int		yyj;
+	int		yyfreetype = YYF_none;	/* stable build: owner type of the value pushed next */
+#line 313
 #if YYDEBUG
 	yyTraceItems	yyx;			/* trace block */
 	short	* yytp;
@@ -1250,11 +1308,15 @@ yyStack:
 #else
 	if (++yyps > &yys[YYSSIZE]) {
 		CMDerror(m_textmsg(4968, "Parser stack overflow", "E"));
+		yyFreeValue(yyval, yyfreetype);	/* stable build (review): the value that found no slot */
+#line 438
 		YYABORT;
 	}
 #endif /* !YYDYNAMIC */
 	*yyps = yystate;	/* stack current state */
 	*++yypv = yyval;	/* ... and value */
+	yyvFreeType[yypv - yyv] = (unsigned char) yyfreetype;	/* stable build */
+#line 443
 #if YYDEBUG
 	*++yytp = yyruletype;	/* ... and type */
 
@@ -1295,6 +1357,8 @@ yyEncore:
 				}
 #endif
 				yyval = CMDlval;	/* stack what CMDlex() set */
+				yyfreetype = CMDchar == STRATOM ? YYF_str : YYF_none;	/* stable build */
+#line 483
 				yyclearin;		/* clear token */
 				if (yyerrflag)
 					yyerrflag--;	/* successful shift */
@@ -1344,6 +1408,8 @@ yyEncore:
 	yypvt = yypv;		/* save top */
 	yypv -= yyj;
 	yyval = yypv[1];	/* default action $ = $1 */
+	yyfreetype = yyFreeRuleType[yyi];	/* stable build */
+#line 532
 #if YYDEBUG
 	yyruletype = yyRules[yyrmap[yyi]].type;
 #endif
@@ -1944,7 +2010,7 @@ yyError:
 		 *	shift on `error'.
 		 */
 
-		for ( ; yyps > yys; yyps--, yypv--
+		for ( ; yyps > yys; yyps--, yyFreeSlot(yyv, (int) (yypv - yyv)), yypv--	/* stable build: free what is popped */
 #if YYDEBUG
 					, yytp--
 #endif
@@ -1961,6 +2027,8 @@ yyError:
 				if (YYERRCODE == *yyp) {
 					yyp++;
 					yystate = yyneg(YYQYYP);
+					yyfreetype = YYF_none;	/* stable build (review): the error token owns nothing */
+#line 390
 					goto yyStack;
 				}
 			} while (*yyp++ > YYTOKEN_BASE);
@@ -1987,6 +2055,9 @@ yyError:
 		if (CMDdebug)
 			YY_TRACE(yyShowErrDiscard)
 #endif
+		if (CMDchar == STRATOM)	/* stable build: the discarded string token owned its text */
+			delete [] CMDlval.str;
+#line 416
 		yyclearin;
 		goto yyEncore;	/* try again in same state */
 	}

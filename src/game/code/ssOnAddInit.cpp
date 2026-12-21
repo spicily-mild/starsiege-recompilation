@@ -132,6 +132,12 @@ float gSSTimedTransitionRate = 0.002f;
 //@WRITTEN 0x00485374 TimedTransition::applyClampedAxisValue
 void TimedTransition::applyClampedAxisValue( Int32 inputMode, float value )
 {
+   // Stable build (memstar hudMovementInput, ExeFixes.cpp:1372, 1.004 0x4875e8 in fn 0x4875ac = this function; 1.004 0x4877f3 in
+   // fn 0x4877e8 = advanceTimedTransition and 0x487c6c = resetTimedTransition get the same test): the callers reach the axis through
+   // the vehicle's controlAxes[] pointers, which are null while there is no player object. Nothing to move then.
+   if( this == 0 )
+      return;
+#line 135
    if( inputMode & SS_AXIS_INPUT_TO_REST )
    {
       // The argument is 1 when bit 3 is clear.
@@ -292,6 +298,10 @@ void TimedTransition::applyAxisDeadZone( float value )
 //@WRITTEN 0x004855b0 TimedTransition::advanceTimedTransition
 void TimedTransition::advanceTimedTransition( float delta )
 {
+   // Stable build (memstar hudMouseInput, ExeFixes.cpp:1356, 1.004 0x4877f3 in fn 0x4877e8 = this function): null axis, no player object.
+   if( this == 0 )
+      return;
+#line 295
    mode     = &modes(2);
    state    = SS_AXIS_STATE_IDLE;
    velocity = 0.0f;
@@ -461,6 +471,10 @@ void TimedTransition::retarget( float targetValue, float width )
 
 void TimedTransition::resetTimedTransition()
 {
+   // Stable build (memstar vehicleCrouchInput, ExeFixes.cpp:1391, 1.004 0x487c6c = this function): null axis, no player object.
+   if( this == 0 )
+      return;
+#line 464
    if( mode == &modes(0) )
       holdCount = 0;
 

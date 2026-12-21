@@ -11,6 +11,8 @@
 //================================================================
 
 #include "ml.h"
+#include <m_domain.h>   // stable build: math-domain guards
+#line 14
 
 //------------------------------------------------------
 // EulerF implementation:
@@ -24,7 +26,7 @@ DLLAPI EulerF& EulerF::set( RMat3F const &mat )
    if( mat.flags & RMat3F::Matrix_HasRotation )
    {
       float sinx = mat.m[1][2];
-      x = m_asin(sinx);
+      x = m_asinSafe(sinx);   // stable build: domain guard, no Borland math-error box (m_domain.h)
       if( IsEqual(sinx, 1.0f) || IsEqual(sinx, -1.0f) )
       {
          y = (float) 0.0;

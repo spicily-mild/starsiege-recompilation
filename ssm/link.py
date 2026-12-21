@@ -37,7 +37,9 @@ import time
 from . import bcc, omf
 
 ORDER = "link.order"
-FLAGS = ["-c", "-Tpe", "-aa", "-V4.0", "-m", "-s"]
+# stable build: -S:0x2000000 = 32 MB stack reserve (retail and the original 1.003 link: 1 MB, SizeOfStackReserve 0x100000);
+# the script call-depth limit (console/inc/consoleInternal.h SCRIPT_MAX_CALL_FRAMES) depends on it.  Only address space is used.
+FLAGS = ["-c", "-Tpe", "-aa", "-V4.0", "-m", "-s", "-S:0x2000000"]
 ASM_FLAGS = ["/ml", "/m9"]             # case-sensitive publics, up to nine passes (the old project's recipe)
 EXE = "xrBStarsiege.exe"               # ilink32 writes the output name as the export directory's module
                                        # name: the original's is this, so its length and place follow too

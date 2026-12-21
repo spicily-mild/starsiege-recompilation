@@ -68,6 +68,12 @@ void Herc::maybeUpdateLocomotionAnimation()
             && gSSEditEventState == 0
             && destructionState == 0 )
    {
+      // Stable build: a vehicle loaded client-side on a server has no task controller (the field holds a small
+      // value, not a pointer); leave the tick (memstar ExeFixes.cpp:1855, vehicleSpawnCrash1: cmp edx,0xFFFF; jle exit).
+      if( (UInt32) taskController <= 0xFFFF )
+         return;
+
+#line 71
       // The AI visibility test: nobody is looking, so do not run the expensive locomotion.
       if( taskController->stateBlock.state == ManeuverFormation
           && scopeFrameStamp != gSsScopeFrame

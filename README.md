@@ -14,6 +14,13 @@ that reimplementation and its `ssm` tool goes to its authors; their README follo
   `reference/exe/` and prebuilt objects; get them from the upstream repository). You need your own Starsiege 1.004
   install to run the game.
 
+**Branch `stable`:** the same Clang port plus fixes of crashes, freezes, hangs, leaks, buffer overruns and bad or
+hostile network packets in code that stock 1.004 already has; no gameplay changes, and the network traffic stays
+compatible with stock 1.004 servers and clients (the packet checks only refuse what a stock peer never sends). Because
+`src/` changes, its Borland build is no longer byte-identical to 1.004; `main` stays the faithful port.
+`port/notes/STABILITY_FIXES.md` lists the fixes and the few deliberate changes (no planted crash in a copied game
+folder, a bounded console log buffer, a script call-depth limit, a 32 MB stack reserve).
+
 ---
 
 # starsiege-decompilation

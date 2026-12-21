@@ -579,6 +579,13 @@ bool SimDebris::processEvent(const SimEvent* event)
    }
 }
 
+// stable build: true when id is -1 (no id) or names an entry of the debris table.
+static bool debrisIdKnown(Int32 id, SimManager *mgr)
+{
+   return id == -1 || SimDebrisTable::lookup(id, mgr) != NULL;
+}
+
+#line 582
 bool SimDebris::onAdd()
 {
    // count # of timer updates, used for determining if
@@ -587,6 +594,12 @@ bool SimDebris::onAdd()
    timerCounter = 0;
 
    if (!Parent::onAdd())
+      return false;
+   // stable build: debrisID can come from the server's packet; finishAddToManager uses the table entry
+   // without a test (AssertFatal only).  An id this client's table lacks refuses the add, as SimExplosion
+   // does for an unknown explosion id.  A stock server sends ids of the shared debris table.
+   if (!debrisIdKnown(debrisID, manager))
+#line 590
       return false;
    if (debrisID!=-1 || debrisIndex!=-1)
       finishAddToManager();
@@ -2001,7 +2014,7 @@ void SimDebris::unpackUpdate(Net::GhostManager *, BitStream *stream)
    debrisIndex=-1;
    ghostMe=false;
 
-   if (manager)
+   if (manager && debrisIdKnown(debrisID, manager))   // stable build: an unknown id leaves the debris as it was
       finishAddToManager();
 }
 

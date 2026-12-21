@@ -114,6 +114,11 @@ void GuiSquadController::resolveCachedVehicleDef()
    if( !Console->getBoolVariable( SQUAD_NO_AUTO_CREATE_VARIABLE, false ) && gCampaignRoster.campaign->usePlanetInv )
    {
       m_vehiclesToChoose = 0;
+      // Stable build (memstar ExeFixes.cpp "Null pointer catchers for undefined campaign maps", 1.004 0x50810d patches after the
+      // count is cleared): no mission brief (an undefined campaign map) leaves gSsCurrentMissionBrief 0; its planet is read below.
+      if( !gSsCurrentMissionBrief )
+         return;
+#line 117
       SaveGame::Inventory *planet = gCampaignRoster.campaign->findPlanetByName( gSsCurrentMissionBrief->planet );
       for( Int32 i = 0; i < 0x40; i++ )
       {
@@ -141,7 +146,14 @@ void GuiSquadController::resolveListVehicleDef()
    CampaignState **it;
    bool noAutoCreate = Console->getBoolVariable( SQUAD_NO_AUTO_CREATE_VARIABLE, false );
    if( !noAutoCreate )
+   {
+      // Stable build (memstar ExeFixes.cpp, 1.004 0x5081c3): no mission brief, nothing to count.
+      if( !gSsCurrentMissionBrief )
+         return;
+#line 144
       planet = gCampaignRoster.campaign->findPlanetByName( gSsCurrentMissionBrief->planet );
+   }
+#line 145
    gCampaignRoster.refillGenericPilots();
    for( it = gCampaignRoster.records.begin(); it < gCampaignRoster.records.end(); it++ )
    {

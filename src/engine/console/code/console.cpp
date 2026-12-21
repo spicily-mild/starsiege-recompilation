@@ -15,14 +15,25 @@ StmtNode *statementList;
 extern void SetScanBuffer(const char *sb, const char *fn);
 extern int CMDparse();
 extern void CMD_reset();
+extern int gCMDScanOverflow;
+#line 18
 
 static char scratchBuffer[1024];
-static DataChunker consoleLogChunker;
+// stable build: two chunkers so the in-memory log can be bounded ($Console::logBufferLimit, see trimConsoleLog)
+static DataChunker consoleLogChunkers[2];
+static int consoleLogChunkerCur = 0;
+#define consoleLogChunker (consoleLogChunkers[consoleLogChunkerCur])
+#line 21
 // Unproven: the engine headers are identical to Tribes' here; kept because every unit before PlayerManager.cpp must
 // complete Vector<const char *> (it is the original's instance there) and this does it without changing code.
 Vector<const char *> consoleLog;
 bool CMDConsole::updateMetrics = false;
 static bool logBufferEnabled=true;
+// stable build: $Console::logBufferLimit, the most lines the in-memory console log (the ~ console's scroll-back)
+// keeps on a client or listen server; 0 = unbounded as in retail 1.000 (0x5D4308) and 1.004, where every console
+// line stays in memory for the whole process.  A dedicated server turns the buffer off (main.cpp).
+static int logBufferLimit = 10000;
+#line 26
 int CMDConsole::printLevel = 1;
 static FileRWStream consoleLogFile(false);
 static const char *defLogFileName = "console.log";
@@ -31,7 +42,9 @@ static int consoleLogMode = 0; // default to no logging
 //@WRITTEN 0x005e2738 c_cls
 static const char *c_cls(CMDConsole *, int, int , const char **)
 {
-   consoleLogChunker.freeBlocks();
+   consoleLogChunkers[0].freeBlocks();   // stable build: both chunkers (trimConsoleLog)
+   consoleLogChunkers[1].freeBlocks();
+#line 35
    consoleLog.setSize(0);
    return "True";
 };
@@ -87,6 +100,132 @@ void ResourceTypeConsoleScript::destruct(void *p)
 
 CMDConsole* Console = NULL;
 
+//------------------------------------------------------------------------------
+// stable build (math-error freeze fix): the game's own _matherr.
+// Borland's RTL calls _matherr for every math error (acos/asin outside [-1, 1], sqrt of a negative,
+// atan2( 0, 0 ), pow/exp overflow, ...). Retail 1.004 links the RTL default (MATHERR.C in CW32MT.LIB),
+// which returns 0 for DOMAIN, SING, OVERFLOW, PLOSS and STACKFAULT, so __matherr (_MATHERR.C) sets errno
+// and opens a MODAL box ("acos: DOMAIN error"): the game froze in a 192-AI City run until it was clicked.
+// This one keeps the default results (UNDERFLOW flushed to 0, TLOSS ignored, both silent as before; every
+// other kind keeps the value the RTL function passed in e->retval and the errno __matherr would set) and
+// returns 1 (resolved), so no box ever opens. Each error kind of each function is reported on the console,
+// rate-limited: the first MATHERR_FIRST lines, then one every MATHERR_EVERY errors, as
+//    MATHERR: <fun> <DOMAIN|SING|...> arg <arg1> count <n> (arg2 <arg2>, returns <retval>)
+// Before the console exists the line only goes to gMathErrLastLine (for a debugger), never to a box.
+// No switch: a modal box that freezes the game is never wanted. Override mechanism: c0w32 passes the
+// EXE's _matherr/_matherrl to _initmatherr (BC5 RTL STARTUP.C, C0NT.ASM), so this definition replaces the
+// library's; math.h (BC5.02) declares both as int _RTLENTRY _matherr( struct exception * ).
+//------------------------------------------------------------------------------
+#include <math.h>
+#include <errno.h>
+
+#define MATHERR_FIRST   5
+#define MATHERR_EVERY   1000
+#define MATHERR_SLOTS   32
+
+struct MathErrSlot
+{
+   const char     *fun;
+   int            type;
+   unsigned long  count;
+};
+
+static MathErrSlot gMathErrSlots[ MATHERR_SLOTS ];
+static char gMathErrLastLine[ 192 ];
+static bool gMathErrBusy = false;
+
+static const char *mathErrKind( int type )
+{
+   switch( type )
+   {
+      case DOMAIN:     return "DOMAIN";
+      case SING:       return "SING";
+      case OVERFLOW:   return "OVERFLOW";
+      case UNDERFLOW:  return "UNDERFLOW";
+      case TLOSS:      return "TLOSS";
+      case PLOSS:      return "PLOSS";
+#ifndef __clang__   // stable build: MinGW's math.h has no STACKFAULT (the port never reports kind 7)
+      case STACKFAULT: return "STACKFAULT";
+#endif
+   }
+   return "UNKNOWN";
+}
+
+static void mathErrReport( const char *fun, int type, double arg1, double arg2, double retval )
+{
+   if( gMathErrBusy )   // an error inside the report itself: counted nowhere, never recursive
+      return;
+   gMathErrBusy = true;
+   if( !fun )
+      fun = "?";
+   MathErrSlot *slot = &gMathErrSlots[ MATHERR_SLOTS - 1 ];   // the last slot takes the overflow
+   for( int i = 0; i < MATHERR_SLOTS; i++ )
+   {
+      MathErrSlot &s = gMathErrSlots[ i ];
+      if( s.count == 0 )
+      {
+         s.fun = fun;
+         s.type = type;
+         slot = &s;
+         break;
+      }
+      if( s.type == type && ( s.fun == fun || strcmp( s.fun, fun ) == 0 ) )
+      {
+         slot = &s;
+         break;
+      }
+   }
+   slot->count++;
+   if( slot->count <= MATHERR_FIRST || ( slot->count % MATHERR_EVERY ) == 0 )
+   {
+      sprintf( gMathErrLastLine, "MATHERR: %.32s %s arg %g count %lu (arg2 %g, returns %g)",
+               fun, mathErrKind( type ), arg1, slot->count, arg2, retval );
+      if( Console )
+         Console->printf( "%s", gMathErrLastLine );
+   }
+   gMathErrBusy = false;
+}
+
+#ifdef __clang__
+// stable build, clang build: the port's math routines (port/compat/borland_float.c port_matherr, the
+// stand-in of Borland's __matherr) call this through port_matherr_log, which port_start_1004 points here, instead
+// of the 1.004 modal box (port_error_message). Same filter as _matherr below: UNDERFLOW and TLOSS never get here
+// (port_matherr resolves them silently, as the RTL default), the result and errno are already set by port_matherr.
+extern "C" void __cdecl ssMathErrLog( int type, const char *name, double arg1, double arg2, double retval )
+{
+   mathErrReport( name, type, arg1, arg2, retval );
+}
+#else
+extern "C" int _RTLENTRY _matherr( struct exception *e )
+{
+   if( e->type == UNDERFLOW )   // the RTL default: flush to 0, silent
+   {
+      e->retval = 0;
+      return 1;
+   }
+   if( e->type == TLOSS )       // the RTL default: ignore, silent
+      return 1;
+   mathErrReport( e->name, e->type, e->arg1, e->arg2, e->retval );
+   errno = ( e->type == OVERFLOW || e->type == SING ) ? ERANGE : EDOM;   // as __matherr sets it after a 0
+   return 1;                    // resolved: __matherr returns e->retval and opens no box
+}
+
+extern "C" int _RTLENTRY _matherrl( struct _exceptionl *e )
+{
+   if( e->type == UNDERFLOW )
+   {
+      e->retval = 0;
+      return 1;
+   }
+   if( e->type == TLOSS )
+      return 1;
+   mathErrReport( e->name, e->type, (double) e->arg1, (double) e->arg2, (double) e->retval );
+   errno = ( e->type == OVERFLOW || e->type == SING ) ? ERANGE : EDOM;
+   return 1;
+}
+#endif
+
+#line 90
 //@WRITTEN 0x005e2814 c_sqrt
 static const char *c_sqrt(CMDConsole *, int, int argc, const char **argv)
 {
@@ -110,7 +249,7 @@ static const char *c_echo(CMDConsole *console, int, int argc, const char **argv)
 {
    scratchBuffer[0] = 0;
    for(int i = 1; i < argc; i++)
-      strcat(scratchBuffer, argv[i]);
+      strncat(scratchBuffer, argv[i], sizeof(scratchBuffer) - 1 - strlen(scratchBuffer));   // stable build: bounded (was strcat into 1024)
 
    console->printf("%s", scratchBuffer);
    return "True";
@@ -125,7 +264,7 @@ static const char *c_dbecho(CMDConsole *console, int, int argc, const char **arg
       int dblevel =  atoi(argv[1]);
       argc--; argv++;
       for(int i = 1; i < argc; i++)
-         strcat(scratchBuffer, argv[i]);
+         strncat(scratchBuffer, argv[i], sizeof(scratchBuffer) - 1 - strlen(scratchBuffer));   // stable build: bounded
 
       console->dbprintf(dblevel, "%s", scratchBuffer);
    }
@@ -295,6 +434,8 @@ CMDConsole::CMDConsole()
 
    // Variables
    addVariable(0, "Console::logBufferEnabled", CMDConsole::Bool, &logBufferEnabled);
+   addVariable(0, "Console::logBufferLimit", CMDConsole::Int, &logBufferLimit);   // stable build
+#line 298
    addVariable(0, "Console::printLevel", CMDConsole::Int, &CMDConsole::printLevel);
    addVariable(0, "Console::updateMetrics", CMDConsole::Bool, &CMDConsole::updateMetrics);
    addVariable(SETLOGMODE, "Console::logMode", this);
@@ -401,6 +542,34 @@ void __cdecl CMDConsole::dbprintf(int level, const char* fmt,...)
    va_end(argptr);
 }
 
+// stable build: once the log holds twice $Console::logBufferLimit lines, the newest logBufferLimit lines are copied
+// into the other chunker, the current chunker's blocks are freed and the two swap roles.  The log so never holds more
+// than 2 * limit lines (memory bounded), and the copy cost is spread over limit new lines.
+static void trimConsoleLog()
+{
+   int limit = logBufferLimit;
+   if(limit <= 0)
+      return;
+   if(limit > 1000000)
+      limit = 1000000;
+   if(consoleLog.size() < limit * 2)
+      return;
+   int first = consoleLog.size() - limit;
+   DataChunker &next = consoleLogChunkers[consoleLogChunkerCur ^ 1];
+   next.freeBlocks();
+   for(int i = 0; i < limit; i++)
+   {
+      const char *line = consoleLog[first + i];
+      char *copy = (char *) next.alloc(strlen(line) + 1);
+      strcpy(copy, line);
+      consoleLog[i] = copy;
+   }
+   consoleLog.setSize(limit);
+   consoleLogChunker.freeBlocks();
+   consoleLogChunkerCur ^= 1;
+}
+
+#line 404
 void CMDConsole::dbprint(int, const char* fmt, va_list argptr)
 {
 	char buffer[1024];
@@ -416,6 +585,8 @@ void CMDConsole::dbprint(int, const char* fmt, va_list argptr)
       char *string = (char *) consoleLogChunker.alloc(strlen(buffer) + 1);
       strcpy(string, buffer);
       consoleLog.push_back(string);
+      trimConsoleLog();   // stable build: $Console::logBufferLimit
+#line 419
    }
 }   
 
@@ -532,7 +703,11 @@ const char *CMDConsole::evaluate(const char* string, bool echo, const char *file
 {
    if (echo)
    {
-      printf("%s%s", getVariable( "$Console::Prompt" ), string);
+      // stable build : bounded like CMDerror (scan.cpp): printf formats into dbprint's 1,024-byte stack buffer,
+      // so an echoed text over ~1,000 characters overran it (stock 1.004 fault).  Prompt cut to 64, text to 896: the
+      // echo of a longer text is shortened, the text itself is evaluated whole.
+      printf("%.64s%.896s", getVariable( "$Console::Prompt" ), string);
+#line 536
    }
 
    statementList = NULL;
@@ -542,17 +717,46 @@ const char *CMDConsole::evaluate(const char* string, bool echo, const char *file
    SetScanBuffer(string, fileName);
    gEvalState.privilegeLevel = privilegeLevel;
    CMD_reset();
+   gCMDScanOverflow = 0;
+#line 545
    CMDparse();
 
    StmtNode *stmts = statementList;
    StmtNode *walk = statementList;
    statementList = NULL;
 
+   // stable build: a token of YYLMAX (4096) or more characters (a long name or string) ended the scan; the
+   // statements parsed so far are dropped, not run, and the caller gets an empty string (tested: the retail
+   // scanner returned a token the parser could not take and the server faulted, 0xC0000005).
+   if(gCMDScanOverflow)
+   {
+      gCMDScanOverflow = 0;
+      printf("script error: a token of 4096 or more characters; the text was not evaluated.");
+      delete stmts;
+      return "";
+   }
+
+   // stable build: nested evaluate() (eval("eval(...)") chains, exec from exec) is bounded.  Each level costs
+   // the parser and the eval callback's FuncCallExprNode frame (4 KB of argo/argv, eval.cpp), about 6 KB; stock
+   // (1 MB stack: about 170 levels by this arithmetic, not measured) ran out well before 500, so 500 refuses nothing stock handles; with the 32 MB
+   // reserve 500 levels cost about 3 MB, and the script call frames (1000, 4.3 MB) that may interleave bring the
+   // worst case to about 8 MB, a margin of 4.
+   static int evalDepth = 0;
+   if(evalDepth >= SCRIPT_MAX_EVAL_NESTING)
+   {
+      printf("script error: eval nesting limit (%d) reached; not evaluated.", SCRIPT_MAX_EVAL_NESTING);
+      delete stmts;
+      return "";
+   }
+   evalDepth++;
+#line 551
    while(walk)
    {
       walk->execute(&gEvalState);
       walk = (StmtNode *) walk->getNext();
    }
+   evalDepth--;
+#line 556
    delete stmts;
    return gEvalState.baseAddr + gEvalState.curIndex;
 }
@@ -594,6 +798,15 @@ const char *CMDConsole::execute(int argc, const char **argv, int privilegeLevel)
       gEvalState.alloc(6);
       strcpy(gEvalState.baseAddr + gEvalState.curIndex, "False");
       printf("%s: Unknown command.", argv[0]);
+   }
+   else if(ent->func && gEvalState.frameCount > SCRIPT_MAX_CALL_FRAMES)
+   {
+      // stable build: the same call-depth limit as FuncCallExprNode::eval (eval.cpp), so a chain through
+      // engine callbacks (execute/executef) is counted too
+      gEvalState.alloc(1);
+      gEvalState.baseAddr[gEvalState.curIndex] = 0;
+      printf("%s: script call depth limit (%d) reached; call ignored.", argv[0], SCRIPT_MAX_CALL_FRAMES);
+#line 597
    }
    else if(ent->func)
    {

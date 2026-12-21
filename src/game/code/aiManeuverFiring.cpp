@@ -25,6 +25,8 @@
 
 #define Abs(x)   ((x) > 0 ? (x) : (-(x)))
 #include <staticBase.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 28
 class Vehicle;
 #define AI_STOP_DISTANCE_NONE   9999.0f             // a macro, not a `const float`, which bcc32 loads from a data word instead of storing the immediate
 UInt8 gSSEditEventStateCopy     = 0;
@@ -67,7 +69,7 @@ inline void SSAiTaskOwner::faceTarget()
 {
    Point3F d = targetBlock.target->transform.p;
    d -= profile.owner->transform.p;
-   nav.heading = -m_atan( d.y, d.x );
+   nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
 }
 
 
@@ -248,6 +250,18 @@ void SSAiTaskOwner::clearTaskTargetAndPushPrevious()
    stamps.mode = AimNone;
 }
 
+// stable build (a crash with 192 AI on the TDM To Your Knees map): the owner has ONE delete-notify link to an object, shared
+// by the task's targetBlock.target and the vehicle's trackedTarget (SimObjectList::pushBack dedups). 1.004
+// dropped it whenever the task let go of its target, even while trackedTarget still pointed there, so the
+// vehicle was no longer told when that object was deleted. The task now drops the link only when the
+// vehicle does not track the object; Vehicle::setTrackedTarget does the same for the task's target.
+static void ssAiReleaseTargetNotify( Vehicle *owner, Vehicle *target )
+{
+   if( (SimObject *) target != owner->getTrackedTarget() )
+      owner->clearNotify( target );
+}
+
+#line 251
 //@WRITTEN 0x0042723c SSAiTaskOwner::setOrbitTarget
 void SSAiTaskOwner::setOrbitTarget( SimObject *target, SimObjectId tag, float orbitAngle, float bias )
 {
@@ -257,7 +271,7 @@ void SSAiTaskOwner::setOrbitTarget( SimObject *target, SimObjectId tag, float or
       return;
 
    if( targetBlock.target != 0 )
-      profile.owner->clearNotify( targetBlock.target );
+      ssAiReleaseTargetNotify( profile.owner, targetBlock.target );   // stable build: the 200-AI target crash, see the helper
 
    targetBlock.target = (Vehicle *) target;
    targetBlock.targetFlag = targetBlock.target->getType().test( SSTankObjectType );
@@ -431,7 +445,7 @@ void SSAiTaskOwner::setTargetObject( SimObject *target, const Point3F *localPoin
       return;
 
    if( targetBlock.target != 0 )
-      profile.owner->clearNotify( targetBlock.target );
+      ssAiReleaseTargetNotify( profile.owner, targetBlock.target );   // stable build: the 200-AI target crash, see the helper
 
    // Cleared unconditionally, before the arm is chosen, and rewritten on the object arm only.
    targetBlock.targetFlag = 0;
@@ -524,7 +538,7 @@ void SSAiTaskOwner::setAiTargetObjectAtHeading( SimObject *object, void *payload
 void SSAiTaskOwner::setAiTargetObjectWithParams( void *target, float param )
 {
    if( targetBlock.target != 0 )
-      profile.owner->clearNotify( targetBlock.target );
+      ssAiReleaseTargetNotify( profile.owner, targetBlock.target );   // stable build: the 200-AI target crash, see the helper
 
    targetBlock.target  = 0;
    approach.eventPayload = (Int32) target;
@@ -547,7 +561,7 @@ void SSAiTaskOwner::setTargetObjectById( SimObjectId id, const Point3F *localPoi
 void SSAiTaskOwner::setAiTargetPointClearingObject( const float *pt, void *tag )
 {
    if( targetBlock.target != 0 )
-      profile.owner->clearNotify( targetBlock.target );
+      ssAiReleaseTargetNotify( profile.owner, targetBlock.target );   // stable build: the 200-AI target crash, see the helper
 
    targetBlock.target = 0;
    nav.goal = *(const Point3F *) pt;
@@ -565,7 +579,7 @@ void SSAiTaskOwner::setAiTargetPointClearingObject( const float *pt, void *tag )
 void SSAiTaskOwner::retargetTaskToPoint( const Point3F *pt, Int32 throttleIndex, Int32 payload )
 {
    if( targetBlock.target != 0 )
-      profile.owner->clearNotify( targetBlock.target );
+      ssAiReleaseTargetNotify( profile.owner, targetBlock.target );   // stable build: the 200-AI target crash, see the helper
 
    targetBlock.target = 0;
    nav.goal = *pt;
@@ -1949,7 +1963,10 @@ void SSAiTaskOwner::updateFacingFromVelocity( float dt )
                float dp = rel.x * tvel.x + rel.y * tvel.y;
                dp = ( dp > 0.0f ) ? dp : -dp;
                dp = ( dp < 1.0f ) ? dp : 1.0f;
-               float miss = m_sin( m_acos( dp ) ) * rlen;
+               // stable build: a NaN dp (rlen 0, owner on the target) passes both selects; m_acosSafe gives
+               // it a value instead of a DOMAIN error.  Identical for dp in [0, 1].
+               float miss = m_sin( m_acosSafe( dp ) ) * rlen;
+#line 1953
                if( !( miss > nav.arriveRadius ) )
                {
                   // The pass is inside the arrival radius: stall and face the target.
@@ -2464,7 +2481,7 @@ void SSAiTaskOwner::updateMaintainRangeTask( UInt8 go, float nearRange, float fa
                // Turn toward the target: -atan2( d.x, d.y ), d = target - owner.
                Point3F d = this->targetBlock.target->transform.p;
                d -= this->profile.owner->transform.p;
-               this->nav.heading = -m_atan( d.y, d.x );
+               this->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
                this->stamps.mode     = AimHeading;
                this->stamps.taskType = SSAiTaskOwner::AiTaskSteer;
                this->stateBlock.subState   = MaintainRangeTurn;
@@ -2580,7 +2597,7 @@ void SSAiTaskOwner::updateMaintainRangeTask( UInt8 go, float nearRange, float fa
          {
             Point3F d = this->targetBlock.target->transform.p;
             d -= this->profile.owner->transform.p;
-            this->nav.heading = -m_atan( d.y, d.x );
+            this->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
          }
          break;
       }
@@ -2658,7 +2675,7 @@ void SSAiTaskOwner::computeManeuverHeading( UInt8 go )
       {
          Point3F d = task->targetBlock.target->transform.p;
          d -= task->profile.owner->transform.p;
-         task->nav.heading = -m_atan( d.y, d.x );
+         task->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
 
          // The owner's own heading minus it, wrapped against double bounds.
          const float h = computeHeadingFromVector(
@@ -2701,7 +2718,7 @@ void SSAiTaskOwner::computeManeuverHeading( UInt8 go )
          {
             Point3F d = task->targetBlock.target->transform.p;
             d -= task->profile.owner->transform.p;
-            task->nav.heading = -m_atan( d.y, d.x );
+            task->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
          }
          break;
       }
@@ -2770,7 +2787,7 @@ void SSAiTaskOwner::initManeuverStateDefaults( UInt8 go )
          if( IsZero( d.x ) && IsZero( d.y ) )
             task->nav.heading   = 0.0f;
          else
-            task->nav.heading = -m_atan( d.y, d.x );
+            task->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
 
          task->stamps.taskType = SSAiTaskOwner::AiTaskSteer;
          task->stamps.mode     = AimHeading;
@@ -2793,7 +2810,7 @@ void SSAiTaskOwner::initManeuverStateDefaults( UInt8 go )
          {
             Point3F d = task->targetBlock.target->transform.p;
             d -= task->profile.owner->transform.p;
-            task->nav.heading = -m_atan( d.y, d.x );
+            task->nav.heading = -m_atanSafe( d.y, d.x );   // stable build: owner on the target's x/y gives 0, not atan2( 0, 0 )
             task->stamps.taskType = SSAiTaskOwner::AiTaskSteer;
             task->stamps.mode     = AimHeading;
          }

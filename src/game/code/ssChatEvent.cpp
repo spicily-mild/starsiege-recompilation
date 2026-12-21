@@ -432,7 +432,10 @@ void ChatDispatcher::routeMessage( Int32 recipient, Int32 channelId, const char 
                psc->recordChatEventToDemo( event );
          }
       }
-      // The original self-recipient path leaves this event allocated after scheduling.
+      else
+         delete event;   // stable build: the self-recipient path (retail 1.000 0x558490, 1.004) left this event
+                         // allocated; scheduleChatEvent keeps only copies (new ChatEvent( *event )), nothing else holds it
+#line 436
    }
 }
 
@@ -832,8 +835,11 @@ void ChatScheduler::onDeleteNotify( SimObject *object )
          channel->soundHandles.pop_back();
       }
 
-      // Original onDeleteNotify removes this pointer from the outer vector but does not
-      // destroy the channel record or its two vector members here.
+      // Original onDeleteNotify (retail 1.000 0x55959C) removed this pointer from the outer vector but did not
+      // destroy the channel record or its two vector members; stable build: deleted here, as
+      // stopAndReleaseAllSounds does.  No other holder: channels is the only list of ChatChannel pointers.
+      delete channel;
+#line 837
       channels.pop_back();
    }
 }

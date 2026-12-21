@@ -890,7 +890,7 @@ bool WeaponArray::putMountedItem( Int32 index, Weapon *weaponIn, Weapon **outOld
 
    // The weapon is read through the parameter itself at each use, and both refusals share the one
    // return false at the end.
-   if( index < mounts.size() )
+   if( index >= 0 && index < mounts.size() )             // stable build: a negative index (WeaponArrayMountEvent) is refused too
    {
       // A hard point whose rest-angle kind is 4 makes the weapon instanced.
       if( weaponIn && hardPointInstanced( mounts[ index ] ) )

@@ -15,6 +15,8 @@
 #include "simGuiCanvas.h"
 #include "g_bitmap.h"
 #include <console.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 18
 
 //------------------------------------------------------------------------------
 
@@ -386,7 +388,7 @@ void MissionEditor::SelectionSet::handleSim3DMouseEvent( const Sim3DMouseEvent *
             b.normalize();
             
             // rotate the object...
-            AngleF ang = acos( m_dot( a, b ) );
+            AngleF ang = m_acosSafe( m_dot( a, b ) );   // stable build: domain guard, no Borland math-error box (m_domain.h)
             
             // find out if it was cw or ccw
             Point3F cross;
@@ -404,7 +406,7 @@ void MissionEditor::SelectionSet::handleSim3DMouseEvent( const Sim3DMouseEvent *
             b.normalize();
             
             // rotate the object...
-            AngleF ang = acos( m_dot( a, b ) );
+            AngleF ang = m_acosSafe( m_dot( a, b ) );   // stable build: domain guard, no Borland math-error box (m_domain.h)
             
             // find out if it was cw or ccw
             Point3F cross;

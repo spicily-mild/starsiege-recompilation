@@ -775,7 +775,10 @@ void GFXLightMapCache::release(GFXLightMap *lmap)
    AssertFatal(count < numArrays, "Error, out of range index");
 
    arrayHeadTag *a = arrays + count;
-   a->stack[a->stackCount] = (void *) lmap;
+   // a map reload can release into an array whose stack was never grown (memstar map load crash)
+   if(a->stack)
+      a->stack[a->stackCount] = (void *) lmap;
+#line 779
    a->stackCount++;
    GFXMetrics.lightMapsInUse--;
 }

@@ -276,6 +276,16 @@ void Weapon::initWeaponVisualsAndLight()
    SSProjectileDefinitionRecord *definition =
       findProjectileDefinitionRecord( (Int32) typeDefinition->projectileId );
    projectileDef = definition;
+   // Stable build: a weapon whose projectile definition is not loaded (modded weapons from a server just left)
+   // gets no launch speed instead of a null dereference (memstar ExeFixes.cpp:1465, weaponSlotLoadFix).
+   if( !definition )
+   {
+      projectileSpeed = 0.0f;
+      applyDrop = false;
+      visualsReady = 1;
+      return;
+   }
+#line 279
    if( typeDefinition->hasChargeTime )
       projectileSpeed = (float) ( ( (long double) definition->muzzleSpeed +
                          definition->maxSpeed ) * 0.5L );
@@ -966,7 +976,7 @@ bool Weapon::evaluateTargetRangeAndArc( SimMovement *shooter, SimObject *target,
    }
    else
    {
-      float a = (float) sqrt( (double) ( s2 - q ) );
+      float a = (float) sqrt( (double) ( ( s2 > q ) ? ( s2 - q ) : 0.0f ) );   // stable build: q can pass s2, sqrt of a negative
       q = (float) sqrt( (double) q );
       const float T = (float) ( sqrt( (double) d2 ) / q );
 
@@ -1052,8 +1062,8 @@ Persistent::Base::Error WeaponArrayMountEvent::write( StreamIO &sio, int version
 void WeaponArrayMountEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
    PlayerManager *pm = PlayerManager::get( manager );
-   PlayerRep *rep = pm->findEntryById( ps->getId() );
-   SimObject *vehicle = rep->vehicle;
+   PlayerRep *rep = pm ? pm->findEntryById( ps->getId() ) : 0;
+   SimObject *vehicle = rep ? rep->vehicle : 0;          // stable build: a stream with no player entry has no vehicle
    if( vehicle )
       address.set( vehicle );
    bstream->read( &mountIndex );

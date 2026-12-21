@@ -175,10 +175,11 @@ COMPAT_TREE = ['port_dead_vtable.cpp', 'layout_asserts.cpp']   # layout_asserts:
 COMPAT_FILE = ['-fmacro-prefix-map=' + PORT + '/=', '-ffile-reproducible']
 COMPAT_FL = ['-O2', '-march=pentium', '-mno-sse', '-fno-strict-aliasing', '-fwrapv', '-ffp-contract=off', '-I' + COMPAT]
 # the stock 1.004 header (llvm-readobj --file-headers): GUI 4.0, stack 1 MB / 8 KB, heap 1 MB / 4 KB, base 0x400000,
-# DllCharacteristics 0 (no ASLR, no NX, no terminal-server flag)
+# DllCharacteristics 0 (no ASLR, no NX, no terminal-server flag).  stable branch: stack reserve 32 MB (0x2000000), as ssm/link.py's
+# -S:0x2000000 for Borland: the script call-depth limit (consoleInternal.h SCRIPT_MAX_CALL_FRAMES) depends on it
 LDFLAGS = ['-static', '-mwindows', '-Wl,--major-subsystem-version,4', '-Wl,--minor-subsystem-version,0',
            '-Wl,--major-os-version,1', '-Wl,--minor-os-version,0',
-           '-Xlinker', '--stack', '-Xlinker', '1048576,8192', '-Xlinker', '--heap', '-Xlinker', '1048576,4096', '-Wl,--image-base,0x400000',
+           '-Xlinker', '--stack', '-Xlinker', '33554432,8192', '-Xlinker', '--heap', '-Xlinker', '1048576,4096', '-Wl,--image-base,0x400000',
            '-Wl,--disable-dynamicbase', '-Wl,--disable-nxcompat', '-Wl,-Xlink=-tsaware:no', '-Wl,--no-insert-timestamp', '-Wl,--error-limit=0']
 # the import DLLs of the stock exe (11), in the order of its import table
 LIBS = ['-lkernel32', '-luser32', '-lgdi32', '-ladvapi32', '-lole32', '-lshell32', '-lcomctl32', '-lcomdlg32',

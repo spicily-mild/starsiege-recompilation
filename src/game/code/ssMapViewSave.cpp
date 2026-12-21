@@ -530,8 +530,16 @@ void HudMapView::recomputeMapItemScreenPositions()
 //@WRITTEN 0x00510818 SimGui::HudMapView::collectSensorContactForMap
 void HudMapView::collectSensorContactForMap(Icon *icon, SimObject *obj, UInt8 viewerTeam)
 {
+   // Stable build (client crash dump, a client joining the 192 AI server while the map view loaded): stock 1.004
+   // took the casts below for granted. The sensor-contact caller finds the object by the contact's id (worldManager->findObject) and
+   // checks only the contact's own type flags, so the object found can be of another class (crash: dynamic_cast<Vehicle *> gave NULL,
+   // read of NULL+0xa64 in Sensor::recordModeRange). An object that is neither class keeps the icon's defaults.
+#line 533
    if (obj->getType() & StaticShape::TurretTypeMask) {
       Turret *turret = dynamic_cast<Turret *>(obj);
+      if (!turret)
+         return;
+#line 535
       float range = turret->sensorRecord.recordModeRange();
       if (range > turret->acquireRange)
          range = turret->acquireRange;
@@ -539,6 +547,9 @@ void HudMapView::collectSensorContactForMap(Icon *icon, SimObject *obj, UInt8 vi
    }
    else {
       Vehicle *vehicle = dynamic_cast<Vehicle *>(obj);
+      if (!vehicle)
+         return;
+#line 542
       float range = vehicle->sensorRecord.recordModeRange();
       if (vehicle->pilotRecord && vehicle->pilotRecord->aiFactors[SS_PILOT_AI_activateDist] < range)
          range = vehicle->pilotRecord->aiFactors[SS_PILOT_AI_activateDist];
@@ -552,6 +563,12 @@ void HudMapView::collectSensorContactForMap(Icon *icon, SimObject *obj, UInt8 vi
 //@WRITTEN 0x00510960 SimGui::HudMapView::findNearestContainerForTask
 void HudMapView::findNearestContainerForTask(Vehicle *task)
 {
+   // Stable build (memstar mapviewRenderFix, ExeFixes.cpp:1908, 1.004 0x512ea8 in fn 0x512df8 = this function): there is no control
+   // object while the player has no vehicle; the retail code read task->getId() and task->team from the null pointer. With no task
+   // there is no nearest container to add, so nothing is done (the caller already copes with a null control object).
+   if (!task)
+      return;
+#line 555
    for (Int32 i = 0; i < m_icons.size(); ++i) {
       if ((m_icons[i].mapFilterFlags & SimVehicleObjectType) && teamsHostile(m_icons[i].teamMask, (UInt8) task->team)
           && m_icons[i].ownerObjectId != task->getId())

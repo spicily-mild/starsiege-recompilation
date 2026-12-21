@@ -5,6 +5,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#line 8
 
 #include "logfile.h"
 #include "m_random.h"
@@ -14,6 +16,8 @@ namespace DNet  {
 
 int gPacketLoss = 0;
 static Random plRandom;
+static void dnsInit();   // stable build (heartbeat DNS): the host name cache, below
+#line 17
 
 UDPTransport::UDPTransport(Session *ssn) : Transport(ssn)
 {
@@ -22,6 +26,8 @@ UDPTransport::UDPTransport(Session *ssn) : Transport(ssn)
 
    log_file.log("WSAStartup with max sockets %ld",(long)stWSAData.iMaxSockets);
 
+   dnsInit();   // stable build (heartbeat DNS): the host name cache below
+#line 25
   	strcpy(transportName,"IP");
    transportSocket = 0;
    curPort = -1;
@@ -113,6 +119,191 @@ void UDPTransport::getStringFromAddress(const LPVOID addr, char *nameBuf)
 }
 
 
+//------------------------------------------------------------------------------
+// stable build (heartbeat DNS): host names are never looked up on the game thread.
+//
+// Why: getAddressFromString called gethostbyname for every send to a name, on the main thread and with no
+// cache.  CSDelegate::sendHeartbeat sends to each $Inet::Master1..n every 120 s (both gates default TRUE), and the
+// stock masters (ss1m1..3.masters.dynamix.com) no longer resolve: each lookup ends in a DNS server failure after
+// several seconds.  A stock 1.004 dedicated server therefore froze for about 30 s at 2:00, 4:00, ... after start
+// (0 CPU, main thread in WS2_32!gethostbyname); every client got no packets, showed the disconnect icon and
+// jumped 166-205 m when the server came back (measured on a stock 1.004 dedicated server with a
+// client driving).  The same blocking call sat under every client ping, master query and connect by name.
+//
+// Now: a name is looked up by a short-lived worker thread (CreateThread, as ThreadBase does) and the result is
+// kept in a small table by name: a good address for DnsGoodMs (re-resolved in the background after that, the old
+// address used meanwhile), a failure for DnsBadMs (then tried again in the background).  The game thread waits
+// for a name it has never asked for at most dnsWaitMs (DnsSendWaitMs for sends and pings, DnsConnectWaitMs for a
+// connect); a name whose lookup is still running, or failed, gives false at once: the caller skips the send
+// exactly as a failed gethostbyname was skipped before, and the heartbeat goes out on a later 120 s round.
+// Numeric addresses and "broadcast" never reach this code.  Nothing on the wire changes.
+//
+// Shutdown: each thread handle is closed as soon as the thread starts (the thread is detached); a worker takes
+// its own WSAStartup reference, so ~UDPTransport's WSACleanup cannot pull Winsock from under it, and it touches
+// only this file's static table, which lives until the process ends.  The critical section is never deleted for
+// the same reason.  A worker still waiting on DNS when the game exits is ended by ExitProcess.
+
+enum { DnsCacheSize = 32, DnsNameMax = 256 };
+enum { DnsGoodMs = 10 * 60 * 1000, DnsBadMs = 2 * 60 * 1000 };
+enum { DnsSendWaitMs = 250, DnsConnectWaitMs = 1000 };
+enum { DnsEmpty = 0, DnsPending, DnsGood, DnsBad };
+
+struct DnsEntry
+{
+   char  name[DnsNameMax];
+   int   state;      // DnsEmpty / DnsPending (first lookup running) / DnsGood / DnsBad
+   bool  busy;       // a worker thread owns this entry (never reused while busy)
+   DWORD addr;       // network order, valid while state == DnsGood (also kept during a re-resolve)
+   DWORD stamp;      // GetTickCount() of the last result
+   DWORD lastUse;    // GetTickCount() of the last lookup (choice of the entry to reuse)
+};
+
+static DnsEntry dnsCache[DnsCacheSize];
+static CRITICAL_SECTION dnsLock;
+static bool dnsLockReady = false;
+static DWORD dnsWaitMs = DnsSendWaitMs;
+
+static void dnsInit()
+{
+   // called from the UDPTransport constructor, on the game thread, before any worker exists
+   if(!dnsLockReady)
+   {
+      InitializeCriticalSection(&dnsLock);
+      dnsLockReady = true;
+   }
+}
+
+static DWORD WINAPI dnsWorker(LPVOID param)
+{
+   DnsEntry *e = (DnsEntry *)param;
+   char name[DnsNameMax];
+
+   // the name of a busy entry does not change, but copy it under the lock all the same
+   EnterCriticalSection(&dnsLock);
+   memcpy(name, e->name, DnsNameMax);
+   LeaveCriticalSection(&dnsLock);
+
+   WSADATA wsaData;
+   bool wsa = (WSAStartup(0x0101, &wsaData) == 0);
+   DWORD addr = 0;
+   bool ok = false;
+   if(wsa)
+   {
+      struct hostent *hp = gethostbyname(name);
+      if(hp && hp->h_addr_list && hp->h_addr_list[0] && hp->h_length == sizeof(IN_ADDR))
+      {
+         memcpy(&addr, hp->h_addr_list[0], sizeof(IN_ADDR));
+         ok = true;
+      }
+      WSACleanup();
+   }
+
+   EnterCriticalSection(&dnsLock);
+   if(ok)
+   {
+      e->addr = addr;
+      e->state = DnsGood;
+   }
+   else
+      e->state = DnsBad;
+   e->stamp = GetTickCount();
+   e->busy = false;
+   LeaveCriticalSection(&dnsLock);
+   return 0;
+}
+
+// lock held; marks the entry busy and starts its worker
+static void dnsStart(DnsEntry *e)
+{
+   DWORD tid;
+   e->busy = true;
+   HANDLE h = CreateThread(NULL, 0, dnsWorker, e, 0, &tid);
+   if(h)
+      CloseHandle(h);
+   else
+   {
+      e->busy = false;
+      if(e->state != DnsGood)
+         e->state = DnsBad;
+      e->stamp = GetTickCount();
+   }
+}
+
+// The game thread's only way to turn a host name into an address.  true and *out (network order) when an
+// address is known; false while the first lookup is running past waitMs, or after a failed lookup.
+static bool dnsLookup(const char *name, DWORD *out, DWORD waitMs)
+{
+   if(!dnsLockReady || strlen(name) >= DnsNameMax)
+      return false;
+
+   DWORD now = GetTickCount();
+   DnsEntry *e = NULL;
+   EnterCriticalSection(&dnsLock);
+   for(int i = 0; i < DnsCacheSize && !e; i++)
+      if(dnsCache[i].state != DnsEmpty && !stricmp(dnsCache[i].name, name))
+         e = &dnsCache[i];
+
+   if(e)
+   {
+      e->lastUse = now;
+      bool ok = false;
+      if(e->state == DnsGood)
+      {
+         *out = e->addr;
+         ok = true;
+         if(!e->busy && now - e->stamp > DWORD(DnsGoodMs))
+            dnsStart(e);                       // refresh in the background, old address meanwhile
+      }
+      else if(e->state == DnsBad && !e->busy && now - e->stamp > DWORD(DnsBadMs))
+         dnsStart(e);                          // try again in the background; this send is skipped
+      LeaveCriticalSection(&dnsLock);
+      return ok;
+   }
+
+   // a new name: take an empty entry, or the least recently used one no worker owns
+   for(int i = 0; i < DnsCacheSize; i++)
+   {
+      DnsEntry *c = &dnsCache[i];
+      if(c->busy)
+         continue;
+      if(c->state == DnsEmpty)
+      {
+         e = c;
+         break;
+      }
+      if(!e || now - c->lastUse > now - e->lastUse)
+         e = c;
+   }
+   if(!e)
+   {
+      LeaveCriticalSection(&dnsLock);
+      return false;                            // all entries busy: skip, as a failed lookup
+   }
+   strcpy(e->name, name);
+   e->state = DnsPending;
+   e->lastUse = now;
+   dnsStart(e);
+   LeaveCriticalSection(&dnsLock);
+
+   // first lookup of this name: a short bounded wait, so a working DNS answers within this call
+   for(;;)
+   {
+      EnterCriticalSection(&dnsLock);
+      int state = e->state;
+      DWORD addr = e->addr;
+      LeaveCriticalSection(&dnsLock);
+      if(state == DnsGood)
+      {
+         *out = addr;
+         return true;
+      }
+      if(state != DnsPending || GetTickCount() - now >= waitMs)
+         return false;
+      Sleep(5);
+   }
+}
+
+#line 116
 static DWORD doneTime;
 
 static int __stdcall blockingHook()
@@ -131,7 +322,12 @@ bool UDPTransport::translateAddress(const char *src, char *dest, int timeout)
       doneTime = GetTickCount() + DWORD(timeout);
       WSASetBlockingHook(blockingHook);
    }
-   if(!getAddressFromString(src, &addr_in))
+   // stable build (heartbeat DNS): a caller's timeout bounds the first lookup of a name, at most 1 s
+   dnsWaitMs = (timeout > 0 && timeout < DnsConnectWaitMs) ? DWORD(timeout) : DWORD(timeout ? DnsConnectWaitMs : DnsSendWaitMs);
+   bool got = getAddressFromString(src, &addr_in);
+   dnsWaitMs = DnsSendWaitMs;
+   if(!got)
+#line 135
       ret = false;
    else
    {
@@ -168,7 +364,7 @@ bool UDPTransport::getAddressFromString(const  char *addrString, LPVOID addr)
       return false;
 
    *portString++ = 0;
-	struct hostent *hp;
+#line 172
 
    if(!stricmp(remoteAddr, "broadcast"))
    {
@@ -179,10 +375,12 @@ bool UDPTransport::getAddressFromString(const  char *addrString, LPVOID addr)
       addr_in->sin_addr.s_addr = inet_addr(remoteAddr);
       if(addr_in->sin_addr.s_addr == INADDR_NONE)
       {
-         if((hp = gethostbyname(remoteAddr)) == NULL)
+         // stable build (heartbeat DNS): the name goes through the cache and worker thread
+         // above; this thread never calls gethostbyname.
+         if(!dnsLookup(remoteAddr, &addr_in->sin_addr.s_addr, dnsWaitMs))
+#line 183
             return false;
-   	   else
-   		   memcpy(&addr_in->sin_addr.s_addr, hp->h_addr, sizeof(IN_ADDR));
+#line 186
       }
    }
   	addr_in->sin_port = htons(atoi(portString));
@@ -200,7 +398,14 @@ VC *UDPTransport::connect(const char *addrString)
    	return ret;
 
    log_file.log("Connecting to %s",addrString);
-   if(!getAddressFromString(addrString, (LPVOID)&addr))
+   // stable build (heartbeat DNS): a connect by host name waits at most DnsConnectWaitMs for a name it has
+   // never looked up; if DNS is slower the connect fails at once (as a failed lookup did before) while the lookup
+   // goes on in the background, and the player's next connect to the same name finds the address in the cache.
+   dnsWaitMs = DnsConnectWaitMs;
+   bool got = getAddressFromString(addrString, (LPVOID)&addr);
+   dnsWaitMs = DnsSendWaitMs;
+   if(!got)
+#line 204
       return NULL;
 
    if( !activate(0))

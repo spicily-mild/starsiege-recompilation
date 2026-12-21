@@ -857,3 +857,4 @@ GFXGetConstantHaze(GFXSurface* /*io_pSurface*/)
 #ifdef __clang__
 typedef char port_assert_GFXLightMap_is_8[sizeof(GFXLightMap) == 8 && GFXLightMap::HeaderSize == 6 ? 1 : -1]; // pack 1 in g_types.h
 #endif
+#line 857

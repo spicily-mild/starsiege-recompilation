@@ -938,6 +938,10 @@ int findDuplicateBindingInRow( SSIcActionMapType *record, SimActionMap::Node *ro
    int found = -1;
    int count;
    int i;
+   // Stable build (memstar ExeFixes.cpp:1048): an action without a map type has no entries to match.
+   if( !record )
+      return -1;
+#line 941
    if( isBindableActionRow( &row->event ) )
    {
       count = record->axial.size();

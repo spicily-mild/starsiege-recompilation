@@ -264,6 +264,10 @@ static void __cdecl port_invalid_parameter(const wchar_t *e, const wchar_t *f, c
 unsigned char port_is_gui = 1;
 /* defined in borland_float.c; weak here so that a test linking borland_rtl.c alone still links (the address is 0 then) */
 extern void (__cdecl *port_matherr_report)(const char *text) __attribute__((weak));
+/* stable build: the full-error hook (borland_float.c) and the game's console logger (console.cpp); weak for
+   the same reason (a test without the game links; the address is 0 then and math errors are reported nowhere) */
+extern void (__cdecl *port_matherr_log)(int why, const char *fun, double arg1, double arg2, double retval) __attribute__((weak));
+extern void __cdecl ssMathErrLog(int why, const char *fun, double arg1, double arg2, double retval) __attribute__((weak));
 int (WINAPI *port_messagebox)(HWND, LPCSTR, LPCSTR, UINT) = MessageBoxA;
 
 static BOOL CALLBACK port_threadHasWnd(HWND h, LPARAM has) { (void)h; *(BOOL *)has = TRUE; return FALSE; }
@@ -302,8 +306,12 @@ void __cdecl port_error_message(const char *s)
 void port_start_1004(void)
 {
    _set_invalid_parameter_handler(port_invalid_parameter);
-   if (&port_matherr_report)
-      port_matherr_report = port_error_message;   /* math errors reported as 1.004 does (above) */
+   /* stable build (math-error freeze fix): 1.004 reported math errors with port_error_message's modal box
+      (above); a 192-AI City client froze in "acos: DOMAIN error".  Now they go to the game's rate-limited console
+      logger and never to a box (no switch: a box that stops the game is never wanted).  port_error_message stays,
+      for the tests that compare it with Borland's _ErrorMessage. */
+   if (&port_matherr_log && &ssMathErrLog)
+      port_matherr_log = ssMathErrLog;
    port_fpu_set_1004();
 }
 

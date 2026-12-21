@@ -347,6 +347,14 @@ void Vehicle::unpackUpdate( Net::GhostManager *gm, BitStream *bs )
 
       bs->read( sizeof( ownerClientId ), &ownerClientId );
       bs->read( sizeof( definitionId ), &definitionId );
+      // stable build: a definition id this client does not hold is an invalid packet (the mount count below and the
+      // vehicle's setup read the definition with no NULL test)
+      if( !ssVehicleDefRecord( definitionId ) )
+      {
+         Net::setLastError( "Invalid packet." );
+         return;
+      }
+#line 350
 
       Int32 mount;
 #if STARSIEGE_VERSION >= 1004
@@ -448,10 +456,15 @@ void Vehicle::unpackUpdate( Net::GhostManager *gm, BitStream *bs )
       // the wire.
       team = (UInt8) bs->readInt( 4 );
 
-      char nameBuf[ 32 ];
+      // stable build: bounded read.  readString writes up to 255 characters and a NUL; the name is cut to the
+      // old 31 characters, so every name that fitted the old char nameBuf[32] reads as before.
+      char nameBuf[ 256 ];
+#line 452
       nameBuf[ 0 ] = 0;
       if( bs->readFlag() )
          bs->readString( nameBuf );
+      nameBuf[ 31 ] = 0;
+#line 455
 
       if( esShapeInstance )
       {

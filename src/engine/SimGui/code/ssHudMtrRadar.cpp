@@ -14,6 +14,8 @@
 #include <simResource.h>
 #include <esNavMarkerInline.h>
 #include <staticBase.h>
+#include <m_domain.h>        // stable build: acos guard for the target bearing
+#line 17
 #include <staticInterior.h>
 #include <ssHercQuery.h>
 #include <ssAiManeuver.h>
@@ -1130,7 +1132,14 @@ void HudMtrRadar::onRender( GFXSurface *surface, Point2I offset, const Box2I &up
       {
          Point3F offsetToOrder = order->getTransform().p;
          offsetToOrder -= m_watchedVehicle->transform.p;
-         float bearing = ( offsetToOrder.x == 0.0f && offsetToOrder.y == 0.0f ) ? 0.0f
+         // Stable build: a nav at an invalid location (not a finite float) gave atan2 an argument it faulted on;
+         // memstar's ExeFixes.cpp:366-369 NOPs both zero tests so atan2 is never called. Here only that case is
+         // skipped (bearing 0), a valid nav keeps its true bearing.
+         const UInt32 xBits = *reinterpret_cast<const UInt32 *>( &offsetToOrder.x );
+         const UInt32 yBits = *reinterpret_cast<const UInt32 *>( &offsetToOrder.y );
+         const bool validOffset = ( xBits & 0x7F800000 ) != 0x7F800000 && ( yBits & 0x7F800000 ) != 0x7F800000;
+         float bearing = ( !validOffset || ( offsetToOrder.x == 0.0f && offsetToOrder.y == 0.0f ) ) ? 0.0f
+#line 1134
                          : m_atan( offsetToOrder.x, offsetToOrder.y );
          bearing = HUD_RADAR_QUARTER_TURN - bearing + heading;
          drawRotatedHudPip( surface, HUD_RADAR_ORDER_PIP_COLOR, at, bearing );
@@ -1141,7 +1150,14 @@ void HudMtrRadar::onRender( GFXSurface *surface, Point2I offset, const Box2I &up
          Point2F toTarget = static_cast<SimCollideable *>( target )->getTransform().p;
          toTarget -= m_watchedVehicle->transform.p;
          float distance = m_hyp( toTarget.x, toTarget.y );
-         float azimuth = ( toTarget.x < distance ) ? m_acos( toTarget.x / distance ) : 0.0f;
+         // stable build: acos of a ratio that left [-1, 1] opened Borland's modal "acos: DOMAIN error"
+         // box and froze a 192-AI City run here. The ratio is clamped to [-1, 1]; a non-finite position or
+         // distance, or a zero distance, gives bearing 0 (as the nav-marker fix above does).
+         float azimuth = 0.0f;
+         if( m_isFiniteF( toTarget.x ) && m_isFiniteF( toTarget.y ) && m_isFiniteF( distance ) && distance > 0.0f
+             && toTarget.x < distance )
+            azimuth = m_acosSafe( toTarget.x / distance );
+#line 1145
          if( toTarget.y < 0.0f )
             azimuth = HUD_RADAR_FULL_TURN_RADIANS - azimuth;
          azimuth -= HUD_RADAR_TRACK_OFFSET;

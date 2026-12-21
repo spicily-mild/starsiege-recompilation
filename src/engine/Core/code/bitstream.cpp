@@ -3,6 +3,8 @@
 #include "m_trig.h"
 #include "tVector.h"
 #include <ctype.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 6
 
 // dummy class for writing vectors
 class Point3F
@@ -284,7 +286,7 @@ void BitStream::writeNormalVector(Point3F *vec, int angleBitCount, int zBitCount
 {
    writeSignedFloat(vec->z, zBitCount);
    if(vec->z < 0.999f && vec->z > -0.999f)
-      writeSignedFloat(m_atan(vec->x, vec->y) / M_2PI, angleBitCount);
+      writeSignedFloat(m_atanSafe(vec->x, vec->y) / M_2PI, angleBitCount);   // stable build: a vector not of unit length with x = y = 0 writes 0
    else
       writeSignedFloat(0, angleBitCount);
 }

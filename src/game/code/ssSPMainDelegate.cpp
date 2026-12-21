@@ -375,6 +375,11 @@ static inline const char *lastLoadingScreenLine()
 //@WRITTEN 0x00542630 SimGui::SPMainDelegate::resetLoadingScreenState
 void SPMainDelegate::resetLoadingScreenState()
 {
+   // Stable build (memstar ExeFixes.cpp "Null pointer catchers for undefined campaign maps", 1.004 0x544b9e): a campaign
+   // mission that names no mission brief leaves gSsCurrentMissionBrief 0; the brief's title was read through it.
+   if( !gSsCurrentMissionBrief )
+      return;
+#line 378
    if( lastLoadingScreenLine() )
    {
       if( strcmp( lastLoadingScreenLine(), gSsCurrentMissionBrief->title ) )
@@ -388,6 +393,10 @@ void SPMainDelegate::resetLoadingScreenState()
 //@WRITTEN 0x005426b8 SimGui::SPMainDelegate::reloadVehicleDefIfChanged
 void SPMainDelegate::reloadVehicleDefIfChanged()
 {
+   // Stable build (memstar ExeFixes.cpp, 1.004 0x544bf8): the brief's planet was read through a 0 gSsCurrentMissionBrief.
+   if( !gSsCurrentMissionBrief )
+      return;
+#line 391
    const char *loaded = gCampaignRoster.campaign->loadedPlanet;
    if( loaded )
    {

@@ -230,7 +230,9 @@ Surface::TextureCache::TextureCache(Surface* io_pSurface)
    m_supportsPackedPixels(false),
    m_supportsEdgeClamp(false)
 {
-   sm_cacheMagic++;
+   sm_cacheMagic++; sm_pLive = this; GFXBitmap::sm_pDestroyHook = bitmapDestroyed;   // stable build: texture-name leak fix (end of file)
+   m_missingTex    = false;   // stable build (missing textures): see gOGLTx.h
+#line 234
 
    m_pPalette = NULL;
    clearState();
@@ -339,7 +341,7 @@ Surface::TextureCache::~TextureCache()
       }
    }
    glDeleteTextures(tempNameVector.size(),
-                    tempNameVector.begin());
+                    tempNameVector.begin()); m_deadNames.clear(); if (sm_pLive == this) { sm_pLive = NULL; GFXBitmap::sm_pDestroyHook = NULL; }   // stable build: texture-name leak fix
 
    m_pSurface = NULL;
 }
@@ -675,6 +677,13 @@ Surface::TextureCache::refreshBitmap16(const GFXBitmap*      in_pBitmap,
 bool
 Surface::TextureCache::setTexture(GFXBitmap::CacheInfo& in_rCacheInfo, int in_texUnit)
 {
+   // stable build (missing textures): a null cache info (memstar 380ca8c, 1.004 0x64cf0c: edx == 0 "we are
+   // missing a texture") keeps the texture bound before and flags the surface to draw untextured.
+   if ((const void*)&in_rCacheInfo == NULL) {
+      m_missingTex = true;
+      return true;
+   }
+#line 678
    if (isFromCurrentRound(in_rCacheInfo) == false)
       return false;
 
@@ -802,7 +811,7 @@ Surface::TextureCache::flushCache()
 
    glDeleteTextures(m_currNormalNames.size(),
                     m_currNormalNames.begin());
-   m_currNormalNames.clear();
+   m_currNormalNames.clear(); m_deadNames.clear();   // stable build: texture-name leak fix: the queued names were among those just deleted
    OGL_ERROR_CHECK(__LINE__);
 
    for (int i = 0; i < sizeof(csm_sizeIndices) / sizeof(UInt32); i++) {
@@ -2042,6 +2051,76 @@ Surface::TextureCache::dumpOGLLightmapPacked(GFXLightMap* io_pLM)
 
    g_lmDownloadBytes += (realWidth * realHeight * 2);
 //   g_lmDownloadBytes += (padDim * padDim * 2);
+}
+
+} // namespace OpenGL
+
+//------------------------------------------------------------------------------
+// stable build: texture-name leak fix (the engine part only, without d3d11gl, statistics or
+// texture-replacement parts).  1.004 gives every normal bitmap a GL name per cache round (cacheBitmap, cacheBitmap16:
+// glGenTextures into m_currNormalNames) and deletes the names only in flushCache (flushTextureCache: a screen switch or a
+// mission load).  A bitmap destroyed in play (a resource purged and loaded again) left its name and its texture in the driver
+// until then.  Now ~GFXBitmap reports its CacheInfo (GFXBitmap::sm_pDestroyHook, set while an OpenGL TextureCache lives): a
+// name of the current round is queued in m_deadNames and deleted after the frame (Surface::flip -> deleteDeadNames), so a
+// draw of the frame that still names it is not affected; flushCache and the destructor drop the queue (its names are among
+// m_currNormalNames).  Callback and lightmap entries (bitmapSequenceNum 0xfffffff?) are not bitmap names and are left alone.
+#include <stdlib.h>
+
+namespace OpenGL {
+
+Surface::TextureCache* Surface::TextureCache::sm_pLive = NULL;
+
+void
+Surface::TextureCache::bitmapDestroyed(GFXBitmap::CacheInfo& io_rCacheInfo)
+{
+   if (sm_pLive != NULL)
+      sm_pLive->releaseBitmapName(io_rCacheInfo);
+}
+
+void
+Surface::TextureCache::releaseBitmapName(GFXBitmap::CacheInfo& io_rCacheInfo)
+{
+   if ((io_rCacheInfo.bitmapSequenceNum & 0xfffffff0) == 0xfffffff0)   // callback or lightmap: an arena entry
+      return;
+   if (io_rCacheInfo.cacheDefined0 != sm_currFlushNum)              // no name in this round
+      return;
+   GLuint name = io_rCacheInfo.cacheDefined1;
+   m_deadNames.push_back(name);
+   if (m_currentTexName[0] == int(name)) m_currentTexName[0] = -1;
+   if (m_currentTexName[1] == int(name)) m_currentTexName[1] = -1;
+   io_rCacheInfo.cacheDefined0 = 0xffffffff;
+   io_rCacheInfo.cacheDefined1 = 0;
+}
+
+static int __cdecl cmpGLuint(const void* a, const void* b)
+{
+   GLuint x = *(const GLuint*)a, y = *(const GLuint*)b;
+   return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+void
+Surface::TextureCache::deleteDeadNames()
+{
+   if (m_deadNames.size() == 0)
+      return;
+   // one pass: sort the queue, keep the names of m_currNormalNames not in it, delete those that are.  Only names found in
+   // m_currNormalNames are deleted, so a name queued twice or not of this round is safe.
+   GLuint* pDead = m_deadNames.begin();
+   int     nDead = m_deadNames.size();
+   qsort(pDead, nDead, sizeof(GLuint), cmpGLuint);
+   TextureNameVector found;
+   int keep = 0;
+   for (int i = 0; i < m_currNormalNames.size(); i++) {
+      GLuint name = m_currNormalNames[i];
+      if (bsearch(&name, pDead, nDead, sizeof(GLuint), cmpGLuint) != NULL)
+         found.push_back(name);
+      else
+         m_currNormalNames[keep++] = name;
+   }
+   m_currNormalNames.setSize(keep);
+   m_deadNames.clear();
+   if (found.size() != 0)
+      glDeleteTextures(found.size(), found.begin());
 }
 
 } // namespace OpenGL

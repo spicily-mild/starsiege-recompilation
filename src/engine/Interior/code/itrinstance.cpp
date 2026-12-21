@@ -2215,6 +2215,12 @@ ITRInstance::releaseLightMaps(ITRLightMapManager* pManager)
    if (m_lightMapKey != -1)
       pManager->releaseKey(m_lightMapKey);
    m_lightMapKey = -1;
+   // stable build: the lists index the pages just freed; drop them so the
+   //  renderer sees "no lightmaps" rather than stale indices
+   for (int i = 0; i < m_lightMapLists.size(); i++)
+      delete m_lightMapLists[i];
+   m_lightMapLists.setSize(0);
+#line 2211
 }
 
 //@1004 0x00618014
@@ -2223,8 +2229,16 @@ ITRInstance::registerLightMaps(ITRLightMapManager* pManager)
 {
    m_lightMapKey = pManager->getCurrentKey();
 
-   m_lightMapLists.setSize(m_lightingResources.size());
    int i;
+   // stable build: a second registration (light state switch, reload of a
+   //  ghost) frees the lists of the first instead of overwriting the pointers
+   for (i = 0; i < m_lightMapLists.size(); i++)
+      delete m_lightMapLists[i];
+   m_lightMapLists.setSize(0);
+
+#line 2219
+   m_lightMapLists.setSize(m_lightingResources.size());
+#line 2221
    for (i = 0; i < m_lightingResources.size(); i++)
       m_lightMapLists[i] = new Vector<UInt32>;
 

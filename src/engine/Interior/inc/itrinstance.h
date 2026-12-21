@@ -309,6 +309,15 @@ class ITRInstance
    void registerLightMaps(ITRLightMapManager* pManager);
    void releaseLightMaps(ITRLightMapManager* pManager);
    int  getNumSurfaces() const { return m_surfaceList.size(); }
+   // stable build: a ghost whose lighting changed after onAdd (light state
+   //  switch) builds its pages again; lightMapsRegistered() says whether it has any
+   bool lightMapsRegistered() const { return m_lightMapKey != -1; }
+   void reregisterLightMaps(ITRLightMapManager* pManager)
+   {
+      releaseLightMaps(pManager);
+      registerLightMaps(pManager);
+   }
+#line 312
 #endif
 
    //-------------------------------------- new LightThread functionality

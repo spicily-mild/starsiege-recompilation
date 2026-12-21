@@ -510,7 +510,7 @@ Surface::flip()
    }
 
    if (m_pTextureCache != NULL) {
-      m_pTextureCache->incFrameKey();
+      m_pTextureCache->deleteDeadNames(); m_pTextureCache->incFrameKey();   // stable build: texture-name leak fix: names of bitmaps destroyed in the frame just shown
       m_pTextureCache->clearState();
    }
 }

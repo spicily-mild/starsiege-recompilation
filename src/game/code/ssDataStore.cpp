@@ -68,16 +68,21 @@ Database::Database()
 //---------------------------------------------------------------------------------------------
 Database::~Database()
 {
-   // Only the first bucket's chain is released; the original destructor never visits the other 255.
-   Entry *e = table[0];
-   table[0] = NULL;
-   while( e )
+   // Stable build: every bucket's chain is released; the original frees only table[0]'s.
+   for( int i = 0; i < TableSize; i++ )
+#line 75
    {
-      delete [] e->key;
-      delete [] e->value;
-      Entry *dead = e;
-      e = e->next;
-      delete dead;
+      Entry *e = table[i];
+      table[i] = NULL;
+      while( e )
+      {
+         delete [] e->key;
+         delete [] e->value;
+         Entry *dead = e;
+         e = e->next;
+         delete dead;
+      }
+#line 81
    }
 }
 

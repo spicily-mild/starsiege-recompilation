@@ -19,16 +19,33 @@ SimWinConsolePlugin::SimWinConsolePlugin()
    winConsoleEnabled = false;
 }
 
-void SimWinConsolePlugin::printf(const char *s, ...)
+// stable build: the text is written as it is, with no format buffer.  1.004 formatted every console line, the
+// prompt and the typed text with vsprintf into a static 512-byte buffer; a console line can be up to 1023 characters
+// (CMDConsole::dbprint), and a chat line a client sends is printed on the server at up to about 650, so a long line
+// was written past the buffer.  Now a line of any length is shown whole.
+void SimWinConsolePlugin::write(const char *s)
+#line 23
 {
-   static char buffer[512];
+#line 25
    DWORD bytes;
-   va_list args;
-   va_start(args, s);
-   vsprintf(buffer, s, args);
-   WriteFile(stdOut, buffer, strlen(buffer), &bytes, NULL);
+   WriteFile(stdOut, s, strlen(s), &bytes, NULL);
+#line 30
    FlushFileBuffers( stdOut );
-}   
+}
+
+// stable build: one character into the key echo buffer, written out when it is full (1.004 had no bound: a
+// recalled command near 512 characters, or 20 backspaces, ran past the 256 bytes)
+void SimWinConsolePlugin::outChar(char *outbuf, int &outpos, char c)
+{
+   if(outpos >= OutBufSize - 1)
+   {
+      outbuf[outpos] = 0;
+      write(outbuf);
+      outpos = 0;
+   }
+   outbuf[outpos++] = c;
+}
+#line 32
 
 
 void SimWinConsolePlugin::init()
@@ -54,9 +71,21 @@ void SimWinConsolePlugin::consoleCallback(CMDConsole *, const char *consoleLine)
    {
       inbuf[inpos] = 0;
       if(lineOutput)
-         printf("%s\n", consoleLine);
+      {
+         write(consoleLine);
+         write("\n");
+      }
+#line 58
       else
-         printf("%c%s\n%s%s", '\r', consoleLine, console->getVariable("Console::Prompt"), inbuf);
+      {
+         // 1.004 formatted "\r line \n prompt inbuf" into 512 bytes (stable build: see write)
+         write("\r");
+         write(consoleLine);
+         write("\n");
+         write(console->getVariable("Console::Prompt"));
+         write(inbuf);
+      }
+#line 60
    }
 }
 
@@ -79,7 +108,7 @@ const char *SimWinConsolePlugin::consoleCallback(CMDConsole *, int id, int argc,
          stdIn  = GetStdHandle(STD_INPUT_HANDLE);
          stdErr = GetStdHandle(STD_ERROR_HANDLE);
 
-         printf("%s", console->getVariable("Console::Prompt"));
+         write(console->getVariable("Console::Prompt"));
       }
    } 
    else if(id == DedicatedServer)
@@ -98,7 +127,7 @@ void SimWinConsolePlugin::endFrame()
       if(numEvents)
       {
          INPUT_RECORD rec[20];
-         char outbuf[256];
+         char outbuf[OutBufSize];
          int outpos = 0;
 
          ReadConsoleInput(stdIn, rec, 20, &numEvents);
@@ -126,17 +155,24 @@ void SimWinConsolePlugin::endFrame()
                               if (rgCmds[iCmdIndex][0] != '\0')
                               {
                                  // Obliterate current displayed text
-                                 for (int i = outpos = 0; i < inpos; i ++)
+                                 // stable build: bounded through outChar, and the echo not yet written is kept
+                                 // (1.004 reset outpos here and dropped it, so the backspaces erased the prompt)
+                                 for (int i = 0; i < inpos; i ++)
+#line 130
                                  {
-                                    outbuf[outpos ++] = '\b';
-                                    outbuf[outpos ++] = ' ';
-                                    outbuf[outpos ++] = '\b';
+                                    outChar(outbuf, outpos, '\b');
+                                    outChar(outbuf, outpos, ' ');
+                                    outChar(outbuf, outpos, '\b');
                                  }
 
                                  // Copy command into command and display buffers
-                                 for (inpos = 0; inpos < (int)strlen(rgCmds[iCmdIndex]); inpos ++, outpos ++)
+                                 int len = strlen(rgCmds[iCmdIndex]);
+                                 if (len > (int)sizeof(inbuf) - 1)
+                                    len = sizeof(inbuf) - 1;
+                                 for (inpos = 0; inpos < len; inpos ++)
+#line 138
                                  {
-                                    outbuf[outpos] = rgCmds[iCmdIndex][inpos];
+                                    outChar(outbuf, outpos, rgCmds[iCmdIndex][inpos]);
                                     inbuf [inpos ] = rgCmds[iCmdIndex][inpos];
                                  }
                               }
@@ -155,18 +191,22 @@ void SimWinConsolePlugin::endFrame()
                               if (rgCmds[iCmdIndex][0] != '\0' && (++ iCmdIndex) >= MAX_CMDS)
                                   iCmdIndex = 0;
 
-                              // Obliterate current displayed text
-                              for (int i = outpos = 0; i < inpos; i ++)
+                              // Obliterate current displayed text (stable build: bounded, as above)
+                              for (int i = 0; i < inpos; i ++)
                               {
-                                 outbuf[outpos ++] = '\b';
-                                 outbuf[outpos ++] = ' ';
-                                 outbuf[outpos ++] = '\b';
+                                 outChar(outbuf, outpos, '\b');
+                                 outChar(outbuf, outpos, ' ');
+                                 outChar(outbuf, outpos, '\b');
                               }
 
                               // Copy command into command and display buffers
-                              for (inpos = 0; inpos < (int)strlen(rgCmds[iCmdIndex]); inpos ++, outpos ++)
+                              int len = strlen(rgCmds[iCmdIndex]);
+                              if (len > (int)sizeof(inbuf) - 1)
+                                 len = sizeof(inbuf) - 1;
+                              for (inpos = 0; inpos < len; inpos ++)
+#line 168
                               {
-                                 outbuf[outpos] = rgCmds[iCmdIndex][inpos];
+                                 outChar(outbuf, outpos, rgCmds[iCmdIndex][inpos]);
                                  inbuf [inpos ] = rgCmds[iCmdIndex][inpos];
                               }
                               }
@@ -187,20 +227,20 @@ void SimWinConsolePlugin::endFrame()
                      case '\b':
                         if(inpos > 0)
                         {
-                           outbuf[outpos++] = '\b';
-                           outbuf[outpos++] = ' ';
-                           outbuf[outpos++] = '\b';
+                           outChar(outbuf, outpos, '\b');   // stable build: bounded
+                           outChar(outbuf, outpos, ' ');
+                           outChar(outbuf, outpos, '\b');
                            inpos--;
                         }
                         break;
                      case '\n':
                      case '\r':
-                        outbuf[outpos++] = '\r';
-                        outbuf[outpos++] = '\n';
+                        outChar(outbuf, outpos, '\r');   // stable build: bounded
+                        outChar(outbuf, outpos, '\n');
 
                         inbuf[inpos] = 0;
                         outbuf[outpos] = 0;
-                        printf("%s", outbuf);
+                        write(outbuf);
 
                         SimConsoleEvent::postFocused(inbuf, false, 0);
 
@@ -210,14 +250,22 @@ void SimWinConsolePlugin::endFrame()
                             iCmdIndex %= MAX_CMDS;
 
                         // Put the new command into the array
-                        strcpy(rgCmds[iCmdIndex ++], inbuf);
+                        // stable build: bounded copy (inbuf is bounded too now)
+                        strncpy(rgCmds[iCmdIndex], inbuf, sizeof(rgCmds[0]) - 1);
+                        rgCmds[iCmdIndex ++][sizeof(rgCmds[0]) - 1] = 0;
+#line 214
 
-                        printf("%s", console->getVariable("Console::Prompt"));
+                        write(console->getVariable("Console::Prompt"));
                         inpos = outpos = 0;
                         break;
                      default:
-                        inbuf[inpos++] = ke->uChar.AsciiChar;
-                        outbuf[outpos++] = ke->uChar.AsciiChar;
+                        // stable build: typing stops at 511 characters (1.004 wrote past inbuf[512])
+                        if(inpos < (int)sizeof(inbuf) - 1)
+                        {
+                           inbuf[inpos++] = ke->uChar.AsciiChar;
+                           outChar(outbuf, outpos, ke->uChar.AsciiChar);
+                        }
+#line 221
                         break;
                   }
                }
@@ -226,7 +274,7 @@ void SimWinConsolePlugin::endFrame()
          if(outpos)
          {
             outbuf[outpos] = 0;
-            printf("%s", outbuf);
+            write(outbuf);
          }
       }
    }

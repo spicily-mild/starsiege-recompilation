@@ -285,7 +285,11 @@ void GuiPlayerInfoController::populateEntryFlagsList( SimObjectId clientId )
    if( combo->active )
    {
       GuiTextList *teams = combo->getContentTextList();
-      Int32 index = teams->findEntry( maskToTagString( rep->team, manager ) );
+      // Stable build (memstar TeamSelectionCrashFix, 1.004 0x693f1c = the runtime stricmp 1.003 0x684024, null argument): a neutral
+      // team (mask 0) has no display string, maskToTagString gives 0 and findEntry handed it to stricmp.
+      const char *teamText = maskToTagString( rep->team, manager );
+      Int32 index = teamText ? teams->findEntry( teamText ) : -1;
+#line 289
       if( index >= 0 )
          teams->setSelectedIndex( index );
       combo->updateTextFromListSelection();

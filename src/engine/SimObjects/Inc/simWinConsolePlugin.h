@@ -18,7 +18,12 @@ class SimWinConsolePlugin: public SimConsolePlugin, public CMDConsumer
    char rgCmds[MAX_CMDS][512];
    int  iCmdIndex;
 
-   void printf(const char *s, ...);
+   // stable build: write replaces 1.004's printf (a vsprintf into a static 512-byte buffer); outChar is the
+   // bounded key echo
+   enum { OutBufSize = 256 };
+   void write(const char *s);
+   void outChar(char *outbuf, int &outpos, char c);
+#line 22
 
 public:
    SimWinConsolePlugin();

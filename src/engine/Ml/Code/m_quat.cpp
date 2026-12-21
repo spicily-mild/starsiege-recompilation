@@ -9,6 +9,8 @@
 //------------------------------------------------------------------------------
 
 #include "ml.h"
+#include <m_domain.h>   // stable build: math-domain guards
+#line 12
 
 extern "C" {
 	void __cdecl m_QuatF_set( QuatF *, const EulerF * );
@@ -53,7 +55,7 @@ QuatF& QuatF::set( EulerF const & e )
 
 AngAxisF & AngAxisF::set( QuatF const & q )
 {
-   angle = m_acos( q.w ) * float(2.0);
+   angle = m_acosSafe( q.w ) * float(2.0);   // stable build: |q.w| can pass 1 by rounding
    float sinHalfAngle = m_sin( angle * float(0.5) );
 	axis.set( q.x / sinHalfAngle, q.y / sinHalfAngle, q.z / sinHalfAngle );
    return *this;

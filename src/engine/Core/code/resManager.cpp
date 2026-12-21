@@ -42,7 +42,14 @@ ResourceObject::ResourceObject()
 
 void ResourceObject::construct(StreamIO *stream, int size)
 {
+   // Stable build: a resource object without a type (unknown file extension) used to call through a NULL type and
+   // crash; return with resource still NULL (destruct() already tolerates this).  Same guard as memstar's
+   // resourceObjectConstruct (ExeFixes.cpp:1527), which tests the type pointer (1.004 0x57205c in fn 0x572050).
+#line 45
    AssertFatal(type, "ResourceObject::construct: NULL resource object type.");
+   if(!type)
+      return;
+#line 46
    AssertFatal(!resource, "ResourceObject::construct: NON-NULL resource data pointer.");
    resource = type->construct( stream, size );
 }
@@ -59,6 +66,20 @@ void ResourceObject::destruct()
       resource = NULL;   
    }
 }
+
+// stable build (same leak in retail 1.000 setSearchPath 0x560E6C / freeResource 0x5616E0):
+// lock() of a loose disk file (File flag) reads it into a new[] buffer and hands out that pointer with no count, and
+// SoundBuffer::load (soundFXBuffer.cpp:583-609: waveData, format) keeps it for the life of the sound buffer.
+// setSearchPath turns every File object into Added; one whose file is not found again was freed through freeResource,
+// which deletes the buffer only for File objects, so the buffer was lost, and a new buffer was read when the file came
+// back into the path. Freeing it there instead would leave a holder with a freed pointer. Such an object (Added, with a
+// lock buffer; freeResource, from setSearchPath or purge) is now kept here, out of the resource list and the dictionary (no
+// lookup or file listing sees it), and searchPath takes it back when the same file (same path, name, directory, size and
+// bytes: lockOrphanSame) is found again, as a
+// File object that stayed in the path keeps its buffer. So a buffer is read once per file, not once per path change.
+// The objects are freed with their manager. Chained by nextEntry (unused outside the dictionary).
+static ResourceObject *s_lockOrphans = NULL;
+#line 62
 
 //------------------------------------------------------------------------------
 DWORD ResourceType::typeof( const char *name )
@@ -107,6 +128,21 @@ ResourceManager::~ResourceManager()
    
    while(resourceList.nextResource)
       freeResource(resourceList.nextResource);
+
+   // stable build: this manager's kept lock buffers go with it
+   for(ResourceObject **ow = &s_lockOrphans; *ow; )
+   {
+      ResourceObject *o = *ow;
+      if(o->rm != this)
+      {
+         ow = &o->nextEntry;
+         continue;
+      }
+      *ow = o->nextEntry;
+      delete[] o->lockedData;
+      delete o;
+   }
+#line 110
 }
 
 //------------------------------------------------------------------------------
@@ -314,6 +350,9 @@ void ResourceManager::removeVolume(const char *volumeName)
             if(rwalk->resource) {
                rwalk->volume = NULL;
                rwalk->flags = ResourceObject::Added;
+               // review note (d): lockedData points into the view unmapped above; a later lock() would return it
+               rwalk->lockedData = NULL;
+#line 317
                rwalk = rwalk->nextResource;
                dictionary.pushBehind(rwalk, ResourceObject::File | ResourceObject::VolumeBlock);
             }
@@ -331,6 +370,30 @@ void ResourceManager::removeVolume(const char *volumeName)
       }
       delete temp;
    }
+}
+
+//------------------------------------------------------------------------------
+// stable build: true when the file of a kept object (s_lockOrphans) holds the same bytes as its lock
+// buffer (fileSize bytes long: searchPath does not change fileSize while lockedData is set).
+static bool lockOrphanSame(ResourceObject *o)
+{
+   HANDLE h = CreateFile(buildPath(o->filePath, o->fileName), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                         FILE_ATTRIBUTE_NORMAL, NULL);
+   if(h == INVALID_HANDLE_VALUE)
+      return false;
+   bool same = false;
+   DWORD size = GetFileSize(h, NULL);
+   if(o->fileSize >= 0 && size == (DWORD)o->fileSize)
+   {
+      BYTE *b = new BYTE[size + 1];
+      DWORD got = 0;
+      if(ReadFile(h, b, size, &got, NULL) && got == size && memcmp(b, o->lockedData, size) == 0)
+         same = true;
+      delete[] b;
+   }
+   CloseHandle(h);
+   return same;
+#line 334
 }
 
 //------------------------------------------------------------------------------
@@ -377,12 +440,43 @@ void ResourceManager::searchPath(const char* basePath, char curPath[])
             virtPath = NULL;
          }
          fileName = stringTable.insert(findData.cFileName);
-         ResourceObject *ro = createResource(virtPath, fileName, filePath, fileName);
+         ResourceObject *ro = NULL;
+         // stable build: the same file back in the path takes its kept object and lock buffer back
+         // (see s_lockOrphans) only when its bytes on disk are the buffer's; a file changed meanwhile gets a new object and
+         // is read again, as in retail (review: delete a vehicle file, save another of the same size and name).
+         if(s_lockOrphans && !dictionary.find(virtPath, fileName, filePath, fileName))
+         {
+            for(ResourceObject **ow = &s_lockOrphans; *ow; ow = &(*ow)->nextEntry)
+            {
+               ResourceObject *o = *ow;
+               if(o->rm == this && o->path == virtPath && o->name == fileName && o->filePath == filePath &&
+                  o->fileName == fileName && o->fileSize == (int)findData.nFileSizeLow && lockOrphanSame(o))
+               {
+                  *ow = o->nextEntry;
+                  o->nextResource = resourceList.nextResource;
+                  resourceList.nextResource = o;
+                  o->prevResource = &resourceList;
+                  if(o->nextResource)
+                     o->nextResource->prevResource = o;
+                  dictionary.insert(o, virtPath, fileName);
+                  ro = o;
+                  break;
+               }
+            }
+         }
+         if(!ro)
+            ro = createResource(virtPath, fileName, filePath, fileName);
+#line 381
          dictionary.pushBehind(ro, ResourceObject::File);
 
          ro->flags = ResourceObject::File;
          ro->fileOffset = 0;
-         ro->fileSize = findData.nFileSizeLow;
+         // stable build: a File object with a lock buffer keeps fileSize = the buffer's length (lock()
+         // set it), so lockOrphanSame never reads past the buffer, and getSize matches the data lock() returns (retail
+         // took the new disk size, and a caller copying getSize bytes from the old buffer read past it).
+         if(!ro->lockedData)
+            ro->fileSize = findData.nFileSizeLow;
+#line 386
          ro->volume = NULL;
       }
       if(!FindNextFile(hFind, &findData))
@@ -436,7 +530,7 @@ void ResourceManager::setSearchPath(const char *path)
          rwalk->unlink();
          dictionary.remove(rwalk);
          rtemp = rwalk->nextResource;
-         freeResource(rwalk);
+         freeResource(rwalk);   // stable build: keeps a lock buffer of a file gone from the path (s_lockOrphans)
          rwalk = rtemp;
       }
       else
@@ -496,13 +590,55 @@ void* ResourceManager::lock(const char *fileName)
             v->hFile = CreateFile(buildPath(v->filePath, v->name),  GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
             if(v->hFile == INVALID_HANDLE_VALUE)
                return NULL;
-            v->hFileMap = CreateFileMapping(v->hFile, NULL, PAGE_READONLY, 0, GetFileSize(v->hFile, NULL), NULL);
-            if(v->hFileMap == INVALID_HANDLE_VALUE)
+            // Stable build: remember the mapped size (the mapping covers the whole file, size from GetFileSize once
+            // at map time) so lock() can refuse a block that lies past the end of the view.
+            DWORD mapSize = GetFileSize(v->hFile, NULL);
+            v->fileSize = (int)mapSize;
+            v->hFileMap = CreateFileMapping(v->hFile, NULL, PAGE_READONLY, 0, mapSize, NULL);
+            // Stable build: CreateFileMapping returns NULL (not INVALID_HANDLE_VALUE) on failure, and a failed
+            // MapViewOfFile left baseAddr NULL so the caller got the bare file offset as a "pointer" and crashed
+            // reading it (memstar resourceLockCheck, ExeFixes.cpp:1588; 1.004 0x5c3283 in SoundBuffer::openWav's
+            // twin).  Abort the lock instead; a plain NULL test, no __try probe.
+            if(v->hFileMap == NULL || v->hFileMap == INVALID_HANDLE_VALUE)
+#line 501
             {
                CloseHandle(v->hFile);
                v->hFile = INVALID_HANDLE_VALUE;
+               v->hFileMap = NULL;
+               return NULL;
+#line 504
             }
             v->baseAddr = (BYTE *) MapViewOfFile(v->hFileMap, FILE_MAP_READ, 0,0,0);
+            if(!v->baseAddr)
+            {
+               CloseHandle(v->hFileMap);
+               CloseHandle(v->hFile);
+               v->hFileMap = NULL;
+               v->hFile = INVALID_HANDLE_VALUE;
+               return NULL;
+            }
+         }
+         // Stable build: a block whose offset+size lies past the mapped view (truncated volume, bad directory) would
+         // hand the caller a pointer into unmapped memory; fail the lock like a failed mapping does (NULL).  The
+         // view and handles stay as they are, other blocks of the volume are still valid.
+         const bool packed = (obj->flags & (ResourceObject::RLECompressed | ResourceObject::LZHCompressed)) != 0;
+         if(obj->fileOffset < 0 || obj->fileSize < 0 ||
+            (!packed && (unsigned)obj->fileOffset + (unsigned)obj->fileSize > (unsigned)v->fileSize))
+            return NULL;
+         // review note (c): for an RLE/LZH block obj->fileSize is the LOGICAL (the test above skips packed blocks) (uncompressed) size, which says nothing
+         // about where the stored block ends.  Bound every block by its on-disk size: the block header 8 bytes before
+         // the data holds it.  The test is permissive by design (header start + stored size, so it accepts the size
+         // counting the header or not); it only refuses a block that runs past the view.
+         if(packed)
+         {
+            const int hdr = (int)sizeof(BlockStream::Header);
+            if(obj->fileOffset < hdr || obj->fileOffset > v->fileSize)
+               return NULL;
+            BlockStream::Header bh;
+            memcpy(&bh, v->baseAddr + obj->fileOffset - hdr, sizeof(bh));
+            if(bh.size < 0 || (unsigned)(obj->fileOffset - hdr) + (unsigned)bh.size > (unsigned)v->fileSize)
+               return NULL;
+#line 506
          }
          obj->lockedData = (void *) (v->baseAddr + obj->fileOffset);
       }
@@ -526,7 +662,10 @@ void ResourceManager::unlock(ResourceObject *obj, int msDelay)
    //set the timeout to the max requested 
    if (--obj->lockCount == 0)
    {
-      msDelay = msDelay ? msDelay : obj->type->getTimeoutDelay();
+      // Stable build: an object without a type (unknown extension) has no ResourceType to ask; use RES_DEFAULT_TIMEOUT
+      // (5 minutes, resManager.h, the value every ResourceType starts with) instead of reading through the NULL type.
+      msDelay = msDelay ? msDelay : (obj->type ? obj->type->getTimeoutDelay() : RES_DEFAULT_TIMEOUT);
+#line 530
       obj->timeout = max(obj->timeout, (int)GetTickCount()+msDelay );   
       obj->linkAfter(&timeoutList);
    }
@@ -574,25 +713,43 @@ ResourceObject* ResourceManager::load(const char *fileName, bool block)
    obj->unlink(); // remove from timeout list
    if(!obj->resource)
    {
+      // Stable build: a typeless object can never be constructed; construct() now returns with resource NULL, which
+      // handed the caller a locked object whose every unlock/purge touched the NULL type.  Fail the load instead
+      // (Resource<T> accepts a NULL object).  construct()'s own guard stays as a second line of defence.
+      if(!obj->type)
+      {
+         obj->lockCount--;
+         return NULL;
+      }
+#line 577
       if(obj->flags & (ResourceObject::File | ResourceObject::VolumeBlock))
       {
          FileRStream sio(buildPath(obj->filePath, obj->fileName));
+         // stable build: the load reads the file's size on disk as retail did; only the
+         // object's fileSize stays the lock buffer's length while it has one (see searchPath)
+         int loadSize = obj->fileSize;
+#line 580
          if(obj->flags & ResourceObject::File)
-            obj->fileSize = sio.getSize();
+         {
+            loadSize = sio.getSize();
+            if(!obj->lockedData)
+               obj->fileSize = loadSize;
+         }
+#line 582
 
          sio.setPosition(obj->fileOffset);
          if(obj->flags & ResourceObject::RLECompressed)
          {
             RLERStream strm(sio);
-            obj->construct( &strm, obj->fileSize );
+            obj->construct( &strm, loadSize );
          }
          else if(obj->flags & ResourceObject::LZHCompressed)
          {
             LZHRStream strm(sio);
-            obj->construct( &strm, obj->fileSize );
+            obj->construct( &strm, loadSize );
          }
          else
-            obj->construct( &sio, obj->fileSize );
+            obj->construct( &sio, loadSize );
          return obj;
       }
       else
@@ -640,6 +797,12 @@ bool ResourceManager::add(DWORD resType, const char* name, void *resource,
          return false;
       }
    }
+   // review note (e): an existing dictionary entry without a type (unknown extension) would adopt the resource,
+   // but ResourceObject::destruct() returns early without a type, so purge never freed it: refuse it, as for a new
+   // typeless entry above (the caller keeps ownership of its resource).
+   else if(!obj->type)
+      return false;
+#line 643
    dictionary.pushBehind(obj, ResourceObject::File | ResourceObject::VolumeBlock);
    obj->resource = resource;
    obj->lockCount = extraLock ? 2 : 1;
@@ -759,6 +922,24 @@ void ResourceManager::freeResource(ResourceObject *ro)
 {
    ro->destruct();
    ro->unlink();
+   if((ro->flags & ResourceObject::Added) && ro->lockedData)
+   {
+      // stable build (review: here, not only in setSearchPath, so purge() of such an object is
+      // covered too): an Added object with a lock buffer is a former File object (setSearchPath turned it Added; removeVolume
+      // clears lockedData of the objects it turns Added, createResource and add start with none). Its buffer may still be
+      // held (no lock count), so the object is kept on s_lockOrphans instead of losing the buffer as retail did.
+      if(ro->prevResource)
+         ro->prevResource->nextResource = ro->nextResource;
+      if(ro->nextResource)
+         ro->nextResource->prevResource = ro->prevResource;
+      ro->prevResource = ro->nextResource = NULL;
+      dictionary.remove(ro);
+      ro->flags = 0;
+      ro->nextEntry = s_lockOrphans;
+      s_lockOrphans = ro;
+      return;
+   }
+#line 762
    if((ro->flags & ResourceObject::File) && ro->lockedData)
       delete[] ro->lockedData;
    if(ro->prevResource)

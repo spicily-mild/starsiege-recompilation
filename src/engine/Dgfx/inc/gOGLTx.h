@@ -171,7 +171,7 @@ class Surface::TextureCache
    UInt8*       m_pTranslationBuffer;
 
    typedef Vector<GLuint> TextureNameVector;
-   TextureNameVector m_currNormalNames;
+   TextureNameVector m_currNormalNames; TextureNameVector m_deadNames; public: static TextureCache* sm_pLive; static void bitmapDestroyed(GFXBitmap::CacheInfo&); void releaseBitmapName(GFXBitmap::CacheInfo&); void deleteDeadNames(); protected:   // stable build: texture-name leak fix (gOGLTx.cpp)
 
    struct DynamicCacheEntry {
       DynamicCacheEntry* pPrev;
@@ -227,7 +227,14 @@ class Surface::TextureCache
    void determineExtensions();
 
    Surface* m_pSurface;
+   // stable build (missing textures): a polygon whose bitmap is missing (null bitmap / no callback) leaves the
+   // previous texture bound and draws untextured. memstar 380ca8c (1.004 0x64cf0c missingTexSurface) in source form.
+   bool   m_missingTex;
+#line 227
   public:
+   void   setMissingTex(const bool in_missing) { m_missingTex = in_missing; }
+   bool   takeMissingTex()       { const bool m = m_missingTex; m_missingTex = false; return m; }
+#line 228
    TextureCache(Surface*);
    ~TextureCache();
 

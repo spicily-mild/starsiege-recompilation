@@ -577,7 +577,12 @@ void InputConfigDelegate::rebuildInputConfigList( WORD mode )
 
             m_mapType = findMapType( m_binding.action.action );
             int pages;
-            if( isBindableActionRow( &m_binding.event ) )
+            // Stable build (memstar ExeFixes.cpp:1048 keymap editor fix): an action with no registered map type (a
+            // bindCommand() keybind) leaves m_mapType 0; it then has no page buttons.
+            if( !m_mapType )
+               pages = 0;
+            else if( isBindableActionRow( &m_binding.event ) )
+#line 581
                pages = m_mapType->axial.size();
             else
                pages = m_mapType->buttons.size();
@@ -685,6 +690,10 @@ void InputConfigDelegate::readInputModifierFlagsFromDialog( Int32 row )
 {
    Control *dialog = m_canvas->getTopDialog();
    if( !dialog || dialog->getTag() != IDDLG_INPUT_WIZARD )
+      return;
+   // Stable build (memstar ExeFixes.cpp:1066): no map type for the action (bindCommand() keybind): nothing to read.
+   if( !m_mapType )
+#line 688
       return;
    if( isBindableActionRow( &m_binding.event ) )
    {

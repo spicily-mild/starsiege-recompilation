@@ -234,7 +234,12 @@ void WaitRoomDelegate::focusServerView()
    GuiVehCustController *list = static_cast<GuiVehCustController *>( m_canvas->getContentControl()->findControlWithTag( TagVehicleList ) );
    if( list->selectedVehicleFileName() )
       Console->setVariable( "$client::Vehicle", list->selectedVehicleFileName() );
-   if( !psc->ssIsPlaybackView() )
+   // Stable build (memstar waitroomDisconnectFix, ExeFixes.cpp:1895, 1.004 0x540dcd in fn 0x540d00 = this function): the player
+   // packet stream client is gone when the wait room is left after the connection dropped; the retail code read its playback
+   // flag unchecked. With psc NULL the $client::* preferences are still exported ($client::* are console variables, they do not
+   // depend on the stream client); only a playback view skips the export.
+   if( !psc || !psc->ssIsPlaybackView() )
+#line 238
       Console->evaluate( "export(\"$client::*\",\"playerPrefs.cs\");", false );
    const char *onExit = Console->getVariable( "Gui::OnGameExit" );
    Int32 exitTag = Console->getIntVariable( "Gui::OnExitWaitRoom", IDGUI_MAIN_MENU );
@@ -447,6 +452,17 @@ void WaitRoomDelegate::onNewContentControl( Control *oldGui, Control *newGui )
    }
 
    Console->evaluate( "flushTextureCache();" );
+
+   // Stable build (memstar ExeFixes.cpp "Loading from WaitroomGUI to WaitroomGUI crash fix"): the canvas keeps this delegate
+   // when the wait room is loaded again (setContentControl: newDlgt == oldDlgt), but the old screen and its nine text panels
+   // are deleted.  load() builds the panels only while m_text[ 0 ] is 0, so the stale pointers stayed and
+   // layoutLabelAndFieldColumns() called getHeight() on a deleted panel (0x540ba3 call [edx+0x100]).  The panels are
+   // forgotten here unless they are children of the new screen's holder.
+   Control *newHolder = newGui->findControlWithTag( IDGIH_SCROLL_CONTENT );
+   if( m_text[ 0 ] && ( !newHolder || newHolder->find( newHolder->begin(), newHolder->end(), m_text[ 0 ] ) == newHolder->end() ) )
+      for( int t = 0; t < 9; t++ )
+         m_text[ t ] = 0;
+#line 450
 
    Control *content = m_canvas->getContentControl();
    GuiVehCustController *list = static_cast<GuiVehCustController *>( content->findControlWithTag( TagVehicleList ) );

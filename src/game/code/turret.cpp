@@ -26,6 +26,8 @@
 #include <ssAiStateNet.h>
 #include <ssDeathPredicate.h>
 #include <oneShotScoper.h>
+#include <netGhostManager.h>           // stable build: Net::setLastError (Turret::unpackUpdate)
+#line 29
 #include <simdebris.h>
 #include <ssProjectileDefinitionStore.h>
 #include <BayWatch.h>
@@ -317,7 +319,9 @@ void Turret::shapeFlagsChanged()
 }
 
 // The key picks the turret definition (the registry scan, no miss test); its shape and hulk names
-// go to SimTSShape; the fire-net name is copied (the previous copy is not freed); the re-arm byte
+// go to SimTSShape; the fire-net name is copied (retail 1.000 0x442F84 does not free the previous
+// copy; the stable build does); the re-arm byte
+#line 321
 // is taken over; then the shape-bound bring-up runs.
 //@WRITTEN 0x00444310 Turret::bindShapeDefinition
 void Turret::bindShapeDefinition( Int32 key )
@@ -326,6 +330,8 @@ void Turret::bindShapeDefinition( Int32 key )
    definition = findTurretDefinition( key );
    setShapeName( definition->shapeName );
    setHulkName( definition->hulkName );
+   delete [] ( (UInt8 *) fireNetName );      // stable build: read() or an earlier bind set it
+#line 329
    fireNetName = turretStrNew( definition->fireNet );
    reArmable = definition->reArmable;
    initVehicleAfterShapeBind();
@@ -887,6 +893,8 @@ Persistent::Base::Error Turret::read( StreamIO &sio, int version, int user )
 
    Int32 length;
    sio.read( sizeof( length ), (void *) &length );
+   delete [] ( (UInt8 *) fireNetName );      // stable build: 0 on a fresh object
+#line 890
    fireNetName = new char[ length ];
    sio.read( length, (void *) fireNetName );
 
@@ -946,7 +954,9 @@ Persistent::Base::Error Turret::write( StreamIO &sio, int version, int user )
 // The inspectRead virtual. StaticShape's list first, the bring-up run again (a read re-resolves the
 // nodes and rebuilds the weapon slots), a divider, then the Bayes network name and the nine numbers
 // into the turret, the weapon array's own list, and the mount weapon ids refreshed from the mounted
-// items. A changed network name replaces the copy (the old one is not freed) and rebinds the nets.
+// items. A changed network name replaces the copy (retail 1.000 does not free the old one;
+// the stable build does) and rebinds the nets.
+#line 950
 // The change goes out to the ghosts (mask 0x03d00080) and the four timers are re-armed.
 //@WRITTEN 0x0044548c Turret::inspectRead
 void Turret::inspectRead( Inspect *insp )
@@ -978,6 +988,8 @@ void Turret::inspectRead( Inspect *insp )
 
    if( stricmp( netName, fireNetName ) != 0 )
    {
+      delete [] ( (UInt8 *) fireNetName );   // stable build: retail 1.000 0x444100 does not free it
+#line 981
       fireNetName = turretStrNew( netName );
       bindTargetingBayesNets( netName );
    }
@@ -1100,7 +1112,15 @@ void Turret::unpackUpdate( Net::GhostManager *gm, BitStream *stream )
    Parent::unpackUpdate( gm, stream );
 
    if( stream->readFlag() )
+   {
+#line 1103
       stream->read( sizeof( definitionId ), &definitionId );
+      // stable build: a turret definition this client does not hold is an invalid packet (onAdd binds it with no
+      // NULL test); 0 and below stay unbound as before
+      if( definitionId > 0 && !findTurretDefinition( definitionId ) )
+         Net::setLastError( "Invalid packet." );
+   }
+#line 1104
 
    if( rebuildMounts )
       initVehicleComponentsAndNodes();

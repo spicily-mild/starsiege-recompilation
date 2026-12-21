@@ -188,9 +188,16 @@ UInt32 GuiCompList::getSlotAllowedItemMask( Int32 slot )
       if( i != slot )
       {
          MountPoint *other = static_cast<Vehicle *>( m_notifiedObject )->mountSlotAt( i );
-         if( other->code )
+         // mountSlotAt(i) returns 0 past the vehicle's mount count (a flyer has under 8): memstar InvalidParentPartCrashCatcher, 1.003 0x4ea7aa.
+         if( other && other->code )
+#line 192
          {
             SSComponent *comp = findRegistryEntryByKey( other->code );
+            // Stable build: no registry entry for the code (invalid damage part for an internal mount, e.g. a flyer in the
+            // vehicle lab) leaves the mask alone (memstar ExeFixes.cpp:1013-1044, InvalidParentPartCrashCatcher/InvalidPartFixFix).
+            if( !comp )
+               continue;
+#line 194
             mask &= ~comp->typeBit;
             if( comp->typeBit & 0x10000 )
                mask &= ~0x40000;

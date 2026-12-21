@@ -1449,7 +1449,11 @@ const char * TedPlugin::Fsave( int argc, const char * argv[] )
       console->setVariable( "$TED::currFile", fName );
    }
    else if( argc == 2 )
+   {
+#line 1452
       fName = argv[1];
+   }
+#line 1453
 
    // get the path
    FileName fn( console->getVariable( "$TED::currFile" ) );

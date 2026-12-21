@@ -92,7 +92,7 @@ protected:
    Bool   writeMSBitmap(StreamIO *io_stream, DWORD in_flags=0);
    void free();            //depending on type free/delete the bitmap
 
-   static UInt32 sm_currSequenceNumber;
+   static UInt32 sm_currSequenceNumber; public: static void (*sm_pDestroyHook)(CacheInfo& io_rCacheInfo); protected:   // stable build: texture-name leak fix (gOGLTx.cpp)
    mutable CacheInfo m_cacheInfo;
 
 public:
@@ -251,7 +251,7 @@ GFXBitmap::createInline(Int32 in_width, Int32 in_height, Int32 in_bpp )
 }
 
 inline GFXBitmap::~GFXBitmap()
-{
+{  if (sm_pDestroyHook != NULL) sm_pDestroyHook(m_cacheInfo);   // stable build: texture-name leak fix (gOGLTx.cpp)
    free();
 }
 

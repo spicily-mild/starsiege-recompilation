@@ -912,7 +912,13 @@ void FadeEvent::pack( SimManager *, Net::PacketStream *, BitStream *bstream )
 //@WRITTEN 0x0045c15c FadeEvent::unpack
 void FadeEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
-   key = findHudObject( manager )->getFadeKey();
+   // stable build: only the client world has the ActionCoordinator; a FadeEvent arriving at the server is an
+   // invalid packet, and a client without one keeps key 0 (the fields are read either way).
+   if( !verifyNotServer( manager ) )
+      return;
+   ActionCoordinator *hud = findHudObject( manager );
+   key = hud ? hud->getFadeKey() : 0;
+#line 916
    fade.mode = bstream->readInt( 2 );
    bstream->read( &fade.color.red );
    bstream->read( &fade.color.green );

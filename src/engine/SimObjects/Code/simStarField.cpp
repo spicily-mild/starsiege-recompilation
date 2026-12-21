@@ -22,6 +22,8 @@
 #include "d_caps.h"
 #include "g_surfac.h"
 #include <ssDetailPreferences.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 25
 
 //--------------------------------------------------------------------------- 
 
@@ -364,7 +366,7 @@ void SimStarField::buildStars()
             }
          }
          az = m_atan(p.x, p.y);         
-         inc = m_asin(p.z/len);
+         inc = m_asinSafe(p.z/len);   // stable build: lenf is approximate, the ratio can pass 1
          
          
          int bright = rand()%30;
@@ -529,7 +531,7 @@ void SimStarField::render(TSRenderContext &rc)
             az = RADDEG*m_atan(y.x, y.y);
             if (az < 0.0f)
                az += 360.0f;
-            inc = RADDEG*m_asin(y.z);
+            inc = RADDEG*m_asinSafe(y.z);   // stable build: domain guard, no Borland math-error box (m_domain.h)
          }
          // find the region the camera hits
          #define Rows (90/INC_REGION_SIZE)

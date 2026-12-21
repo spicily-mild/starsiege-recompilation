@@ -658,6 +658,8 @@ FuncCallExprNode::FuncCallExprNode(const char *in_funcName, ExprNode *in_args, E
    }
 }
 
+
+#line 661
 //@WRITTEN 0x005e6470 FuncCallExprNode::eval
 void FuncCallExprNode::eval(ExprEvalState *state)
 {
@@ -696,6 +698,25 @@ void FuncCallExprNode::eval(ExprEvalState *state)
    else if(ent->func)
    {
       FunctionDecl *f = ent->func;
+
+      // stable build: script call depth limit (engine fix; the stack reserve is raised in the link, ssm/link.py
+      // FLAGS -S:, so stock depths still run).  Stock (1 MB reserve) ran lmRecursion(200), at least 202 frames,
+      // and ended with 0xC00000FD at 300 (a test on builds 1.000 and 1.003r-2021).
+      // Each frame of this function holds argo[512] + argv[512] = 4096 bytes plus about 200 bytes of the statement
+      // nodes around it (read from the source; 1 MB / ~4.3 KB = ~240 frames, between the 202 that ran and the 300
+      // that did not).  With the 32 MB reserve a limit of SCRIPT_MAX_CALL_FRAMES (1000) costs about 4.3 MB, a
+      // margin of 7 for the eval frames that interleave (CMDConsole::evaluate's limit is 500).  The depth is the
+      // evaluator's own frame count, which CMDConsole::execute/executef raise as well (console.cpp), so every
+      // route into a script function is counted by the same number.  A refused call prints a line and returns "".
+      if(state->frameCount > SCRIPT_MAX_CALL_FRAMES)
+      {
+         state->curIndex = stStart;
+         state->alloc(1);
+         state->baseAddr[state->curIndex] = 0;
+         state->console->printf("%s: script call depth limit (%d) reached; call ignored.", funcName, SCRIPT_MAX_CALL_FRAMES);
+         return;
+      }
+#line 699
 
       int argNum = 1;
       state->pushFrame(funcName);

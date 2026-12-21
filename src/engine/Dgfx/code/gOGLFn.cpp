@@ -581,7 +581,12 @@ emitPoly2PassMultiTexture(Surface* io_pSurface)
    AssertFatal(pEntry != NULL, "No handle _here_?!");
 
    OGL_ERROR_CHECK(__LINE__);
-   if (pEntry->pBmp == NULL) {
+   pTextureCache->setMissingTex(false);
+   if (pEntry->pBmp == NULL && pEntry->cb == NULL) {
+      // stable build (missing textures): no bitmap and no callback; keep the previous texture, draw untextured
+      pTextureCache->setMissingTex(true);
+   } else if (pEntry->pBmp == NULL) {
+#line 573
       // Callback texture...
       AssertFatal(pEntry->cb != NULL, "No callback, and no bitmap?");
 
@@ -611,7 +616,7 @@ emitPoly2PassMultiTexture(Surface* io_pSurface)
    }
    OGL_ERROR_CHECK(__LINE__);
 
-   pTextureCache->enableTexUnits(true, true);
+   pTextureCache->enableTexUnits(pTextureCache->takeMissingTex() == false, true);   // stable build: 1.004 0x6529cb dl = 0
    if (pTextureCache->setLightmap(*pEntry->pLightmapCacheInfo, 1) == false)
       pTextureCache->cacheLightmap(pEntry->pLMap, *pEntry->pLightmapCacheInfo, 1);
    OGL_ERROR_CHECK(__LINE__);
@@ -669,7 +674,11 @@ EmitPoly2Pass(Surface* io_pSurface)
       HandleCacheEntry* pEntry    = pHandleCache->getCurrentEntry();
       AssertFatal(pEntry != NULL, "No handle _here_?!");
 
-      if (pEntry->pBmp == NULL) {
+      pTextureCache->setMissingTex(false);
+      if (pEntry->pBmp == NULL && pEntry->cb == NULL) {
+         pTextureCache->setMissingTex(true);   // stable build (missing textures)
+      } else if (pEntry->pBmp == NULL) {
+#line 661
          // Callback texture...
          AssertFatal(pEntry->cb != NULL, "No callback, and no bitmap?");
 
@@ -692,7 +701,7 @@ EmitPoly2Pass(Surface* io_pSurface)
       }
       OGL_ERROR_CHECK(__LINE__);
 
-      pTextureCache->enableTexUnits(true);
+      pTextureCache->enableTexUnits(pTextureCache->takeMissingTex() == false);   // stable build (missing textures)
       pTextureCache->setBlendMode(GL_ONE, GL_ZERO);
       pTextureCache->setTexMode(GL_REPLACE);
       glBegin(GL_TRIANGLE_FAN);
@@ -737,7 +746,11 @@ EmitPoly2PassITRHack(Surface* io_pSurface)
 {
    Surface::TextureCache* pTextureCache = io_pSurface->getTextureCache();
 
-   pTextureCache->enableTexUnits(true, true);
+   // stable build (missing textures): memstar's site 1.004 0x6529cb is this call (dl = 0): a surface whose
+   // bitmap SetTextureLightMapHACK found missing draws with the lightmap only. A 1.003-based tree would put it on  
+   // emitPoly2PassMultiTexture, 1.003's interior path; on the 1.004 base the interiors come here.
+   pTextureCache->enableTexUnits(pTextureCache->takeMissingTex() == false, true);
+#line 729
    if (pTextureCache->m_currentTexName[1] != g_lightmapGLName) {
       pTextureCache->setTexUnit(1);
       glBindTexture(GL_TEXTURE_2D, g_lightmapGLName);
@@ -903,7 +916,9 @@ EmitPoly(GFXSurface* io_pSurface)
          glEnd();
       } else {
          // Texture
-         pTxCache->enableTexUnits(true, false);
+         // stable build (missing textures): 1.004 0x652f5e dl = 0 when SetTextureMap met a missing bitmap
+         pTxCache->enableTexUnits(pTxCache->takeMissingTex() == false, false);
+#line 895
          pTxCache->setTexMode(GL_MODULATE);
 
 #if STARSIEGE_VERSION >= 1004
@@ -998,6 +1013,13 @@ SetTextureMap(GFXSurface*      io_pSurface,
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    Surface::TextureCache* pTextureCache = pSurface->getTextureCache();
 
+   pTextureCache->setMissingTex(false);
+   if (in_pTextureMap == NULL) {
+      // stable build (missing textures): keep the previous texture, EmitPoly draws untextured
+      pTextureCache->setMissingTex(true);
+      return;
+   }
+#line 989
    if (pTextureCache->setTexture(in_pTextureMap->getCacheInfo(), 0) == false)
       pTextureCache->cacheBitmap(in_pTextureMap, in_pTextureMap->getCacheInfo(), 0, true);
 
@@ -1026,7 +1048,15 @@ SetTextureLightMapHACK(GFXSurface*      io_pSurface,
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    Surface::TextureCache* pTextureCache = pSurface->getTextureCache();
 
-   if (pTextureCache->setTexture(in_pTextureMap->getCacheInfo(), 0) == false)
+   // stable build (missing textures; memstar's interior-texture site 1.004 0x653327 lies in this function):
+   // a missing bitmap keeps the texture bound before and the texture transform of the last surface, and flags the
+   // surface for EmitPoly2PassITRHack to draw untextured. The lightmap globals below are set as for any surface.
+   pTextureCache->setMissingTex(false);
+   const bool missing = (in_pTextureMap == NULL);
+   if (missing)
+      pTextureCache->setMissingTex(true);
+   else if (pTextureCache->setTexture(in_pTextureMap->getCacheInfo(), 0) == false)
+#line 1018
       pTextureCache->cacheBitmap(in_pTextureMap, in_pTextureMap->getCacheInfo(), 0, false);
 
    g_lightmapGLName = lightmapGLName;
@@ -1034,10 +1064,14 @@ SetTextureLightMapHACK(GFXSurface*      io_pSurface,
    g_startX         = startx;
    g_startY         = starty;
 
+   if (!missing) {
+#line 1025
    g_coordScale.set(float(in_sizeX) / float(in_pTextureMap->getWidth()),
                           float(in_sizeY) / float(in_pTextureMap->getHeight()));
    g_coordTrans.set(float(in_offsetX) / float(in_pTextureMap->getWidth()),
                           float(in_offsetY) / float(in_pTextureMap->getHeight()));
+   }
+#line 1029
 
    float scx = float(in_sizeX) / float(1 << in_lightScale);
    float scy = float(in_sizeY) / float(1 << in_lightScale);
@@ -1085,7 +1119,10 @@ precacheTextureHandle(Surface*          pSurface,
 {
    Surface::TextureCache* pTextureCache = pSurface->getTextureCache();
 
-   if (pEntry->pBmp == NULL) {
+   if (pEntry->pBmp == NULL && pEntry->cb == NULL) {
+      // stable build (missing textures): nothing to cache
+   } else if (pEntry->pBmp == NULL) {
+#line 1077
       // Callback texture...
       AssertFatal(pEntry->cb != NULL, "No callback, and no bitmap?");
 

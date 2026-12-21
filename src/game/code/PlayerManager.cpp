@@ -79,6 +79,24 @@ inline ChatScheduler *ChatScheduler::find( SimManager *manager )
 
 static void postSmallStatusEvent( SimManager *manager, Int32 clientId );
 
+// stable build: loads a vehicle blob a client sent and keeps it only when it holds a Vehicle (the old casts took
+// any class the blob named and used it as a Vehicle).  loadPersistentFromMemory -> loadPersistentChecked
+// (ssVehicleModule.cpp; retail 1.000 0x467D54) already deletes whatever is not a Vehicle or did not read cleanly and
+// answers NULL, so the answer is a Vehicle or NULL and nothing is left over here (the earlier other-class branch could
+// not run, and its comment that another class was left undeleted was wrong; leak review).  The skin name is
+// cut to 31 characters: every client unpacks it into char nameBuf[32], so no longer name works with a stock client.
+Vehicle *loadClientVehicleBlob( UInt32 size, void *blob )
+{
+   Persistent::Base *loaded = loadPersistentFromMemory( size, blob );
+   Vehicle *vehicle = dynamic_cast<Vehicle *>( loaded );
+   if( !vehicle )
+      return 0;
+   if( vehicle->skinName && strlen( vehicle->skinName ) > 31 )
+      vehicle->skinName[ 31 ] = 0;
+   return vehicle;
+}
+#line 81
+
 
 // The server's match settings: the head of this module's data.
 // The server-side writers are ESCSDelegate::onAdd and saveMapViewAndFlush.
@@ -528,7 +546,12 @@ void PlayerManager::copyScoreboardNamesForEvent( const ScoreRowInfoEvent *ev )
          ev->copyNamesIntoPointerArray( &rep->scoreCells );
    }
    else if( gServerSettings.teamsEnabled )
-      ev->copyNamesIntoPointerArray( &teamScoreCells[ ev->rowId ] );
+   {
+      // review note (b): the sender's row ids are the table index 0..TeamScoreCellTables-1 (sendUpdatedScoreboardRows)
+      if( ev->rowId >= 0 && ev->rowId < TeamScoreCellTables )
+         ev->copyNamesIntoPointerArray( &teamScoreCells[ ev->rowId ] );
+   }
+#line 532
 }
 
 //@WRITTEN 0x0041d630 PlayerManager::sendUpdatedScoreboardRows
@@ -1649,7 +1672,7 @@ bool PlayerManager::processEvent(const SimEvent *event)
          {
             if( !entry->vehicleBlobSize || !entry->vehicleBlob )
                break;
-            vehicle = (Vehicle *) loadPersistentFromMemory( entry->vehicleBlobSize, entry->vehicleBlob );
+            vehicle = loadClientVehicleBlob( entry->vehicleBlobSize, entry->vehicleBlob );   // stable build: type test, skin cut
             if( vehicle )
             {
                if( !updateVehicleStatValue( vehicle, (float) gServerSettings.maxTechLevel, gServerSettings.maxMass, gServerSettings.maxCombatValue ) )
@@ -1931,7 +1954,7 @@ void PlayerManager::handleTargetedVehicleEvent( const PlayerReadyEvent *event )
    }
    if( ready )
    {
-      Vehicle *vehicle = (Vehicle *) loadPersistentFromMemory( rep->vehicleBlobSize, rep->vehicleBlob );
+      Vehicle *vehicle = loadClientVehicleBlob( rep->vehicleBlobSize, rep->vehicleBlob );   // stable build: type test
       if( !vehicle )
       {
          result = 2;
@@ -2233,7 +2256,7 @@ void handlePlayerVehicleSelect(PlayerManager *pm, void *blob, size_t blobLen, lo
       entry->vehicleBlob = 0;
       if(blobLen != 0)
       {
-         Vehicle *vehicle = static_cast<Vehicle *>(loadPersistentFromMemory(blobLen, blob));
+         Vehicle *vehicle = loadClientVehicleBlob(blobLen, blob);   // stable build: type test
          if(vehicle)
          {
             entry->selectedVehicleDefinitionId = vehicle->definitionId;
@@ -2489,6 +2512,57 @@ IMPLEMENT_PERSISTENT_TAG( GameStatusEvent, GameStatusEventType );
 //@WRITTEN 0x00422324 PlayerResumeEvent::getClass
 IMPLEMENT_PERSISTENT_TAG( PlayerResumeEvent, PlayerResumeEventType );
 
+// stable build: GameStatusEvent and PlayerResumeEvent carry only the base addressing; only a server sends them
+// (GameStatus at the mission start, PlayerResume to a rep).  At a server, GameStatus would set missionStarted and
+// PlayerResume would reach an ActionCoordinator a dedicated server lacks; a server refuses both, as SimMessageEvent.
+void GameStatusEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
+{
+   if( !verifyNotServer( manager ) )
+      return;
+   SimEvent::unpack( manager, ps, bstream );
+}
+
+void PlayerResumeEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
+{
+   if( !verifyNotServer( manager ) )
+      return;
+   SimEvent::unpack( manager, ps, bstream );
+}
+
+
+
+// stable build: bounded reads for the event unpackers.  The retail unpackers read a length from the packet and
+// copy that many bytes into a fixed field (a length byte above 63 overruns a 64-byte name; an Int32 length
+// overruns whatever it names).  readBoundedText keeps the stream in step (the whole length is consumed through a
+// stack buffer) and stores at most cap-1 characters, NUL-terminated; a valid peer never sends more, so nothing
+// changes for valid packets.  readBoundedBytes is the Int32-length form: a length outside 0..cap is dropped (0 is
+// returned, nothing stored; the bytes are skipped through BitStream::skipBytes so the rest of the packet is read in
+// step, and a negative or too long length sets the stream's error flag and ends the reads), which only a malformed
+// or hostile packet produces.  Evidence: the Kingdom of Kronos 1.50 Modern Client page ("Server Packet Unpack
+// Safeguards", item (b)), not kronosfix.txt.
+static void readBoundedText( BitStream *bstream, UInt8 len, char *dst, int cap )
+{
+   char tmp[ 256 ];
+   bstream->read( len, tmp );
+   int n = len;
+   if( n > cap - 1 )
+      n = cap - 1;
+   memcpy( dst, tmp, n );
+   dst[ n ] = 0;
+}
+
+static Int32 readBoundedBytes( BitStream *bstream, Int32 len, void *dst, Int32 cap )
+{
+   if( len < 0 || len > cap )
+   {
+      bstream->skipBytes( len );
+      return 0;
+   }
+   if( len )
+      bstream->read( len, dst );
+   return len;
+}
+#line 7782
 
 //=============================================================================================
 // ServerPriorityMessageEvent.
@@ -2499,11 +2573,15 @@ IMPLEMENT_PERSISTENT_TAG( ServerPriorityMessageEvent, ServerPriorityMessageEvent
 //@WRITTEN 0x00422334 ServerPriorityMessageEvent::unpack
 void ServerPriorityMessageEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends ServerPriorityMessageEvent (PlayerManager.cpp, to each rep); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 7792
    SimEvent::unpack( manager, ps, bstream );
    UInt8 len;
    bstream->read( &len );
-   bstream->read( len, text );
-   text[ len ] = 0;
+   readBoundedText( bstream, len, text, sizeof( text ) );
+#line 7797
 }
 
 // SimEvent::pack; len = strlen(text) as a BYTE; write(len); write(len, text).
@@ -2546,6 +2624,10 @@ MissionEndNotifyEvent::MissionEndNotifyEvent( Int32 managerId, const char *msg )
 //@WRITTEN 0x0042249c MissionEndNotifyEvent::unpack
 void MissionEndNotifyEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends MissionEndNotifyEvent (the mission end, to each rep; a dedicated server has no canvas for the arm); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 7839
    SimEvent::unpack( manager, ps, bstream );
    UInt8 len;
    bstream->read( &len );
@@ -2696,11 +2778,15 @@ MissionInfoEvent::MissionInfoEvent( Int32 managerId, const char *name )
 //@WRITTEN 0x004228dc MissionInfoEvent::unpack
 void MissionInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends MissionInfoEvent (to the joining rep; at a server it would rename the mission); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 7989
    SimEvent::unpack( manager, ps, bstream );
    UInt8 len;
    bstream->read( &len );
-   bstream->read( len, missionName );
-   missionName[ len ] = 0;
+   readBoundedText( bstream, len, missionName, sizeof( missionName ) );
+#line 7994
 }
 
 // SimEvent::pack; len = strlen(missionName) as a BYTE; write(len); write(len, name).
@@ -2746,11 +2832,11 @@ void PlayerInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStr
    bstream->read( &playerId );
    UInt8 len;
    bstream->read( &len );
-   bstream->read( len, name );
-   name[ len ] = 0;
+   readBoundedText( bstream, len, name, sizeof( name ) );
+#line 8041
    bstream->read( &len );
-   bstream->read( len, squad );
-   squad[ len ] = 0;
+   readBoundedText( bstream, len, squad, sizeof( squad ) );
+#line 8044
    bstream->read( &team );
 }
 
@@ -2835,18 +2921,25 @@ void PlayerAddEvent::pack( SimManager *manager, Net::PacketStream *ps, BitStream
 
 // unpack.  Also no base unpack: the addressing is not read, it is set (object 0x273, the PlayerManager).  One length
 // byte is read into a single local and used for the name, then re-read for the second string; each string is NUL-terminated at
-// its length (no bound: a length byte above 63 overruns the 64-byte field, as in the original).
+// its length (stable build: readBoundedText stores at most 63 characters and consumes the whole length; the original
+// overran the 64-byte field with a length byte above 63).
+#line 8129
 //@WRITTEN 0x00422d8c PlayerAddEvent::unpack
 void PlayerAddEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends PlayerAdd (postPlayerAddEvent, from the server's client add); one
+   // from a client would put a made-up rep into the server's playerReps.  Refused as SimMessageEvent is.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8132
    UInt8 length;
    bstream->read( &clientId );
    bstream->read( &length );
-   bstream->read( length, name );
-   name[ length ] = 0;
+   readBoundedText( bstream, length, name, sizeof( name ) );
+#line 8137
    bstream->read( &length );
-   bstream->read( length, squad );
-   squad[ length ] = 0;
+   readBoundedText( bstream, length, squad, sizeof( squad ) );
+#line 8140
    bstream->read( &teamMask );
    bstream->read( &kills );
    bstream->read( &deaths );
@@ -2886,8 +2979,14 @@ void PlayerRemoveEvent::pack(SimManager *, Net::PacketStream *, BitStream *bs)
 }
 
 //@WRITTEN 0x00422eec PlayerRemoveEvent::unpack
-void PlayerRemoveEvent::unpack(SimManager *, Net::PacketStream *, BitStream *bs)
+void PlayerRemoveEvent::unpack(SimManager *manager, Net::PacketStream *, BitStream *bs)
 {
+   // stable build: only a server sends PlayerRemove (PlayerRemoveEvent::post, from the server's client
+   // drop); one from a client would delete a live rep in the server's playerReps without
+   // notifyPlayerRemoved on its vehicle.  Refused as SimMessageEvent is.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8181
    bs->read(&pid);                             // no base call
    address.objectId = PlayerManagerId;
 }
@@ -2998,17 +3097,42 @@ void ScoreColumnInfoEvent::pack( SimManager *manager, Net::PacketStream *ps, Bit
 }
 
 // unpack: SimEvent::unpack, the flag (BitStream::readFlag inlined), four 32-bit reads, then `byteTotal` raw bytes into
-// the payload -- the count is the wire's own, unbounded, as in the original.
+// the payload.  stable build: byteTotal is bounded by readBoundedBytes, the payload is terminated, and taken, start and
+// total are bounded against it (taken by the number of strings that end inside byteTotal), so
+// appendStringToScoreboardColumn's strlen walk stays inside the payload.
+#line 8292
 //@WRITTEN 0x004232e8 ScoreColumnInfoEvent::unpack
 void ScoreColumnInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends ScoreColumnInfoEvent (sendScoreboardColumns; at a server it would resize the board the server sends from); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8295
    SimEvent::unpack( manager, ps, bstream );
    playerColumns = bstream->readFlag();
    bstream->read( &total );
    bstream->read( &start );
    bstream->read( &taken );
    bstream->read( &byteTotal );
-   bstream->read( byteTotal, payload );
+   byteTotal = readBoundedBytes( bstream, byteTotal, payload, sizeof( payload ) );
+   payload[ sizeof( payload ) - 1 ] = 0;          // valid senders end the last string there or earlier
+   if( byteTotal < (Int32) sizeof( payload ) )
+      payload[ byteTotal ] = 0;
+   Int32 strings = 0;
+   for( Int32 i = 0; i < byteTotal; i++ )
+      if( !payload[ i ] )
+         strings++;
+   if( taken < 0 || taken > strings )
+      taken = strings;
+   if( start < 0 )
+      start = 0;
+   // review note (a): the stock senders (updateScoreboardColumns) stop at 0x31 columns, so a total over that
+   // is not a valid sender's; it would size every rep's cell array (new char*[total]) from the wire.
+   if( total < 0 )
+      total = 0;
+   if( total > 0x31 )
+      total = 0x31;
+#line 8302
 }
 
 IMPLEMENT_PERSISTENT_TAG( ScoreRowInfoEvent, ScoreRowInfoEventType );
@@ -3074,11 +3198,19 @@ void ScoreRowInfoEvent::pack( SimManager *manager, Net::PacketStream *ps, BitStr
 //@WRITTEN 0x004235a8 ScoreRowInfoEvent::unpack
 void ScoreRowInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *stream )
 {
+   // stable build: only a server sends ScoreRowInfoEvent (sendUpdatedScoreboardRows); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8367
    SimEvent::unpack( manager, ps, stream );
    isPlayerRow = stream->readFlag();
    stream->read( &rowId );
    stream->read( &payloadLen );
-   stream->read( payloadLen, payload );
+   payloadLen = readBoundedBytes( stream, payloadLen, payload, sizeof( payload ) );
+   payload[ sizeof( payload ) - 1 ] = 0;          // copyNamesIntoPointerArray's strlen walk ends inside the payload
+   if( payloadLen < (Int32) sizeof( payload ) )
+      payload[ payloadLen ] = 0;
+#line 8372
 }
 IMPLEMENT_PERSISTENT_TAG( ScoreInfoRequestEvent, ScoreInfoRequestEventType );
 
@@ -3132,8 +3264,12 @@ void HostilitiesChangedEvent::pack( SimManager *, Net::PacketStream *, BitStream
 
 // unpackTeamMaskTable( bstream ); then the address is SET to 627, not read.
 //@WRITTEN 0x00423788 HostilitiesChangedEvent::unpack
-void HostilitiesChangedEvent::unpack( SimManager *, Net::PacketStream *, BitStream *bstream )
+void HostilitiesChangedEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
+   // stable build: only a server sends HostilitiesChangedEvent (one per rep; its unpack writes the team hostility table); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8427
    unpackTeamHostility( bstream );
    address.set( PlayerManagerId );
 }
@@ -3154,8 +3290,12 @@ void HudMapViewOffsetEvent::pack( SimManager *, Net::PacketStream *, BitStream *
 
 // read(4, &offsetX); read(4, &offsetY); the address is SET to 627.
 //@WRITTEN 0x004237fc HudMapViewOffsetEvent::unpack
-void HudMapViewOffsetEvent::unpack( SimManager *, Net::PacketStream *, BitStream *bstream )
+void HudMapViewOffsetEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
+   // stable build: only a server sends HudMapViewOffsetEvent (to each rep; the arm saves and flushes the map view); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8449
    bstream->read( &offset.x );
    bstream->read( &offset.y );
    address.set( PlayerManagerId );
@@ -3181,10 +3321,18 @@ void GameInfoEvent::pack( SimManager *manager, Net::PacketStream *ps, BitStream 
 //@WRITTEN 0x004238a8 GameInfoEvent::unpack
 void GameInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends GameInfoEvent (to each rep; at a server it would replace the text sent to every joining client); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8474
    SimEvent::unpack( manager, ps, bstream );
    Int32 len;
    bstream->read( &len );
-   bstream->read( len, info );
+   len = readBoundedBytes( bstream, len, info, sizeof( info ) );   // valid texts carry their terminator on the wire
+   if( !len )
+      info[ 0 ] = 0;
+   info[ sizeof( info ) - 1 ] = 0;
+#line 8478
    address.set( PlayerManagerId );
 }
 
@@ -3249,6 +3397,10 @@ void CDAudioCommandEvent::pack( SimManager *manager, Net::PacketStream *ps, BitS
 //@WRITTEN 0x00423b70 CDAudioCommandEvent::unpack
 void CDAudioCommandEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends CDAudioCommandEvent (the cycle to a joining or every rep; the console commands process theirs locally. At a server the arm would reset the cycle and send it to every player); a server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 8542
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &command );
    bstream->read( &count );
@@ -3284,8 +3436,8 @@ void PreLoadEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream
    name[ 0 ] = 0;
    Int32 len;
    bstream->read( &len );
-   if( len )
-      bstream->read( len, name );
+   len = readBoundedBytes( bstream, len, name, sizeof( name ) - 1 );
+#line 8579
    name[ len ] = 0;
    bstream->read( &managerId );
    address.set( PlayerManagerId );

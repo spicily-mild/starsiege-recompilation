@@ -559,6 +559,9 @@ void GhostManager::readPacket(BitStream *bstream, DWORD)
             obj->netIndex = index;
             ghostRefs[index].localGhost = obj;
             ghostRefs[index].localGhost->unpackUpdate(this, bstream);
+            if(getLastError()[0])                        // stable build: a create its own reader refused is not registered
+               return;
+#line 562
 
             if(!cleanupGroup)
             {
@@ -708,6 +711,14 @@ void GhostManager::flushScopeAlwaysObjects()
       {
          if(!getLastError()[0])
             setLastError("Invalid packet.");
+         // stable build: the entries already registered belong to cleanupGroup now; they leave the list, so
+         // it holds only never-registered objects.  readPacket goes on after a failed flush (its ghost loop can
+         // freeGhost a registered one, which leaves any list entry behind), and GhostManager::onRemove deletes
+         // what is left in the list: a registered entry kept here would be read there after it was freed.
+         int registered = i - scopeAlwaysList.begin();
+         while(registered-- > 0)
+            scopeAlwaysList.erase(0);
+#line 711
          return;
       }
       cleanupGroup->addObject((*i).obj);
@@ -910,6 +921,26 @@ void GhostManager::onRemove()
 
    // delete any ghosts on my machine
 
+   // stable build: ghost-always objects still waiting for flushScopeAlwaysObjects (a connection or demo that
+   // ends during the ghost-always phase) were never registered and so are in no group: delete them here (retail
+   // 1.000 left them).  The list holds only unregistered objects: a flushScopeAlwaysObjects that stopped at a failed
+   // registerObject takes the registered front entries (owned by cleanupGroup) off it, and freeGhost erases the
+   // unregistered ones it deletes.  The manager test stays as a guard.
+   SortableVector<AddListEntry>::iterator sa;
+   // The ghost slot is emptied as freeGhost does, so no resolveGhost answers a deleted object.
+   for(sa = scopeAlwaysList.begin(); sa != scopeAlwaysList.end(); sa++)
+   {
+      SimNetObject *pending = (*sa).obj;
+      if(pending && !pending->getManager())
+      {
+         if(pending->netIndex < MaxGhostCount && ghostRefs[pending->netIndex].localGhost == pending)
+            ghostRefs[pending->netIndex].localGhost = NULL;
+         delete pending;
+      }
+   }
+   scopeAlwaysList.clear();
+
+#line 913
    if(cleanupGroup)
    {
       SimGroup *grp = cleanupGroup;

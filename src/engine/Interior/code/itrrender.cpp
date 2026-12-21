@@ -573,6 +573,14 @@ void ITRRender::renderSurfacesOGLMultiTex()
       textureScaleTable[ i ]        = textureScale / ( 1 << i );
    }
 
+   // stable build: an instance rebuilt on a ghost after onAdd (interior
+   //  reloaded or relit in the editor) may have no page lists for this detail
+   //  level; skip its surfaces this frame instead of reading the empty list
+   if (instance->getDetailLevel() >= UInt32(instance->m_lightMapLists.size()) ||
+       instance->m_lightMapLists[instance->getDetailLevel()] == NULL)
+      return;
+
+#line 576
    instance->startRender ( *renderContext );
 
    Vector<UInt32>* pList = instance->m_lightMapLists[instance->getDetailLevel()];
@@ -675,6 +683,14 @@ void ITRRender::renderSurfacesOGL2Pass()
       textureScaleTable[ i + size ] = textureScale * ( 1 << i );
       textureScaleTable[ i ]        = textureScale / ( 1 << i );
    }
+
+   // stable build: an instance rebuilt on a ghost after onAdd (interior
+   //  reloaded or relit in the editor) may have no page lists for this detail
+   //  level; skip its surfaces this frame instead of reading the empty list
+   if (instance->getDetailLevel() >= UInt32(instance->m_lightMapLists.size()) ||
+       instance->m_lightMapLists[instance->getDetailLevel()] == NULL)
+      return;
+#line 678
 
    instance->startRender ( *renderContext );
 

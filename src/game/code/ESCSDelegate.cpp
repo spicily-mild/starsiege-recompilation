@@ -85,6 +85,8 @@ IMPLEMENT_PERSISTENT(ESCSDelegate);
 // console commands.  The entry type is ESCSDelegate.h's SSTimedString.
 SSTimedStringList gSsTimedStrings;
 void addTimedString(const char *name, float expiry);
+Vehicle *loadClientVehicleBlob(UInt32 size, void *blob);   // stable build: PlayerManager.cpp, a blob is kept only when it holds a Vehicle
+#line 88
 
 extern "C" Int32 ssVehicleAdmissible( Int32 in_id, Int32 *out_reason, const char **out_which );   // ssVehicleDefs.cpp
 extern "C" Int32 ssWeaponTypeKey( Int32 index );                                                 // ssWeaponDefs.cpp
@@ -198,7 +200,11 @@ void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
       }
    }
 
-   char buf[24];
+   // stable build: bounded read.  BitStream::readString writes up to 255 characters and a NUL, so every string
+   // of the request is read into 256 bytes and then cut to the old 22 characters where the old code cut it; a
+   // request that fitted the old 24 bytes reads and compares exactly as before.
+   char buf[256];
+#line 202
    buf[22] = 0;
    BitStream stream(data, datalen);
    if(!reason)
@@ -235,7 +241,10 @@ void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
          blobLen = stream.readInt(8);
          blob = new char[blobLen];
          stream.read(blobLen, blob);
-         Vehicle *vehicle = static_cast<Vehicle *>(loadPersistentFromMemory(blobLen, blob));
+         // stable build: the blob must hold a Vehicle (a static_cast took any class the blob named, and the spawn
+         // used it as a Vehicle); anything else is treated like a blob that does not load.
+         Vehicle *vehicle = loadClientVehicleBlob(blobLen, blob);
+#line 239
          if(!vehicle)
          {
             blobLen = 0;
@@ -276,7 +285,7 @@ void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
    // 1.004 clients append their version number; a 1.003 client's request ends before it and reads as 0.
    if(!reason)
    {
-      char squad[24];
+      char squad[256];     // stable build: bounded read, cut to 22 below as before
       char team;
       stream.readString(buf);
       buf[22] = 0;
@@ -293,16 +302,22 @@ void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
          ssBuildConnectPacket(vc, clientVersion);
 Net::PacketStream *ps = reinterpret_cast<Net::PacketStream *>(vc->userData);
          onPlayerAdd(playerManager, ps->getId(), buf, squad, team, blobLen, blob, autoDrop);
+         // stable build: onPlayerAdd copies the blob (handlePlayerVehicleSelect keeps its own new[] copy or
+         // reserialises), so the request's buffer is freed here (retail 1.000 0x45C8A0 kept it: a leak per join).
+         delete [] (char *) blob;
+#line 296
          return;
       }
       else
          reason = "Client upgrade required. Upgrades are available at www.starsiegeplayers.com";
    }
+   delete [] (char *) blob;   // stable build: a late reject frees the request's blob too (NULL when none)
+#line 301
    vc->reject((BYTE *) reason, strlen(reason) + 1);
 #else
    if(!reason)
    {
-      char squad[24];
+      char squad[256];     // stable build: bounded read, cut to 22 below as before
       char team;
       ssBuildConnectPacket(vc);
       stream.readString(buf);
@@ -316,6 +331,8 @@ Net::PacketStream *ps = reinterpret_cast<Net::PacketStream *>(vc->userData);
    }
    else
       vc->reject((BYTE *) reason, strlen(reason) + 1);
+   delete [] (char *) blob;   // stable build: onPlayerAdd copies it; a reject does not need it
+#line 319
 #endif
 }
 
@@ -594,8 +611,17 @@ void ESCSDelegate::onConnectionAccepted(DNet::VC *vc, BYTE *data, int datalen)
    bs.read( &count );
    for(i = 0; i < count; i++)
    {
-      VehicleDefinition *definition = ssVehicleDefRecord( permissions[i].id );
-      definition->allowed = bs.readFlag();
+      // Stock crash (1.003 0x45e9cc, the //@WRITTEN tag above): permissions[i] is read past permissions.size() when the server
+      // sends more entries than this client has ids (uninitialised heap in the vehicle run, stale ids from the previous run in the
+      // weapon and sensor runs).  The bound fixes it; the null test backs it up.  The flag is read in any case, so the stream stays
+      // in step, and flags are matched by position after the descending sort: a server with extra ids still assigns flags by
+      // position as stock and memstar do.  (memstar ExeFixes.cpp MultiPointer ptrMissingVehicleID_Crash / _Crash2, lines 1484 and 1500.)
+      VehicleDefinition *definition = i < permissions.size() ? ssVehicleDefRecord( permissions[i].id ) : 0;
+      const bool vehicleAllowed = bs.readFlag();
+      if( definition == 0 )
+         continue;
+      definition->allowed = vehicleAllowed;
+#line 599
       for(int j = 0; j < g_ssClientVehicleBlacklistCount; j++)
       {
          if( definition->definitionId == g_ssClientVehicleBlacklist[ j ] )
@@ -618,8 +644,13 @@ void ESCSDelegate::onConnectionAccepted(DNet::VC *vc, BYTE *data, int datalen)
    bs.read( &count );
    for(i = 0; i < count; i++)
    {
-      SSComponent *component = findRegistryEntryByKey( permissions[i].id );
-      component->allowed = bs.readFlag();
+      // Same bound and null test as the vehicle run: the server may send more sensor entries than permissions.size(); the flag
+      // is read in any case, flags go by position (memstar ExeFixes.cpp ptrClientConnectGetSensorMiscount, line 1447).
+      SSComponent *component = i < permissions.size() ? findRegistryEntryByKey( permissions[i].id ) : 0;
+      const bool componentAllowed = bs.readFlag();
+      if( component != 0 )
+         component->allowed = componentAllowed;
+#line 623
    }
 
    permissions.clear();
@@ -634,8 +665,13 @@ void ESCSDelegate::onConnectionAccepted(DNet::VC *vc, BYTE *data, int datalen)
    bs.read( &count );
    for(i = 0; i < count; i++)
    {
-      SSWeaponTypeDefinition *weapon = findGlobalTypeById( permissions[i].id );
-      weapon->allowed = bs.readFlag();
+      // Same bound and null test as the vehicle run: the server may send more weapon entries than permissions.size(); the flag
+      // is read in any case, flags go by position (memstar ExeFixes.cpp ptrClientConnectGetWeaponMiscount, line 1429).
+      SSWeaponTypeDefinition *weapon = i < permissions.size() ? findGlobalTypeById( permissions[i].id ) : 0;
+      const bool weaponAllowed = bs.readFlag();
+      if( weapon != 0 )
+         weapon->allowed = weaponAllowed;
+#line 639
    }
 
 #if STARSIEGE_VERSION >= 1004
@@ -927,6 +963,37 @@ void ESCSDelegate::onConnectionRejected(DNet::VC *vc, BYTE *data, int datalen)
    Parent::onConnectionRejected( vc, data, datalen );
 }
 
+// stable build : the server removes a player (PlayerManager::onPlayerRemove, which runs the script's
+// player::onRemove) BEFORE it hangs up.  A kick() or ban() of that same player from inside that callback (stock 1.004
+// fault; SCRIPT_FACTS 49) ran a second removal and hang-up there: onPlayerRemove re-entered with the outer call's
+// roster iterator, the VC was disconnected and the stream's id freed and the stream deleted, and then the outer call
+// read getVC() (NULL after connectionDied), freed the id again and deleted the stream twice.  Each server removal now
+// marks the player's id while onPlayerRemove runs; a kick of a marked id does nothing (the outer call hangs up), a
+// ban of a marked id records the ban and leaves the hang-up to the outer call.  Nothing on the wire changes: the
+// player gets one disconnect, the outer call's.  Other players can still be kicked from the callback.
+enum { REMOVING_MAX = 8 };
+static int sRemovingIds[ REMOVING_MAX ];
+static int sRemovingN = 0;
+
+static bool playerRemovalUnderWay(int id)
+{
+   for(int i = 0; i < sRemovingN; i++)
+      if(sRemovingIds[ i ] == id)
+         return true;
+   return false;
+}
+
+static void removePlayerMarked(PlayerManager *pm, int id)
+{
+   bool marked = sRemovingN < REMOVING_MAX;   // deeper nesting than 8 runs unmarked, as stock
+   if(marked)
+      sRemovingIds[ sRemovingN++ ] = id;
+   pm->onPlayerRemove(id);
+   if(marked)
+      sRemovingN--;
+}
+
+#line 930
 // A packet stream died of a bad packet.  The server names the offender, drops its player if the
 // roster still holds it and hangs up with the reason.  A client lets the parent tell the script,
 // renumbers its manager, frees the roster, returns to the shell, stops the coordinator, tears
@@ -942,12 +1009,14 @@ void ESCSDelegate::onConnectionError(Net::PacketStream *pstream, const char *str
       {
          if(playerManager->getPlayerRep( i )->id == pstream->getId())
          {
-            playerManager->onPlayerRemove(pstream->getId());
+            removePlayerMarked(playerManager, pstream->getId());   // a kick/ban inside it is not a second hang-up
             break;
          }
       }
       sprintf(buf, SimTagDictionary::getString(IDSTR_ADN_BAD_PACKET_ERROR));
       pstream->getVC()->disconnect((BYTE *) buf, strlen(buf) + 1);
+      managerIdGenerator.free(pstream->getId());   // stable build: as kick; the id was never handed back
+#line 951
       pstream->connectionDied();
       pstream->deleteObject();
    }
@@ -982,7 +1051,7 @@ void ESCSDelegate::onConnectionDropped(DNet::VC *vc, BYTE *data, int datalen, bo
    {
       // This tree's PlayerManager removes a client by id through clientDropped.
       if(pstream)
-         playerManager->onPlayerRemove(pstream->getId());
+         removePlayerMarked(playerManager, pstream->getId());   // stable build : as onConnectionError
    }
    else
    {
@@ -1366,6 +1435,22 @@ void ESCSDelegate::gotMasterServer(const char *address, const char *name, const 
    }
 }
 
+// stable build: kick's and ban's reason comes from a script and may be any length; it went whole into a 512-byte
+// sprintf.  This copies at most what leaves room in 512 bytes for the message format (its text, and 16 for the
+// %d of minutes) and at most outSize - 1, so the sprintf cannot run past its buffer.  A reason that fitted is unchanged.
+static const char *boundedReason(const char *format, const char *reason, char *out, int outSize)
+{
+   int room = 512 - 1 - 16 - (format ? int(strlen(format)) : 0);
+   if(room > outSize - 1)
+      room = outSize - 1;
+   if(room < 0)
+      room = 0;
+   strncpy(out, reason ? reason : "", room);
+   out[room] = 0;
+   return out;
+}
+
+#line 1369
 // The server's kick: the player's stream is told why in the "kicked" text (the reason, or "none given"), the
 // player is removed and the stream dies.  A client prints "Not Server".
 //@WRITTEN 0x00461610 ESCSDelegate::kick
@@ -1378,11 +1463,27 @@ void ESCSDelegate::kick(int playerId, const char *reason)
       if((pstream = dynamic_cast<Net::PacketStream *>(obj)) != NULL)
       {
          char buf[ 512 ];
-         playerManager->onPlayerRemove(playerId);
+         char reasonText[ 256 ];
+         // stable build : this player's removal is already under way (a kick from player::onRemove): the outer
+         // call hangs up
+         if(playerRemovalUnderWay(playerId))
+         {
+            Console->printf("kick: player %d is already being removed", playerId);
+            return;
+         }
+         removePlayerMarked(playerManager, playerId);
+#line 1382
          if(!reason || !*reason)
             reason = SimTagDictionary::getString(IDSTR_NONE_GIVEN);
-         sprintf(buf, SimTagDictionary::getString(IDSTR_KICKED_MESG), reason);
+         // stable build: the reason (any length from a script) is cut so the message fits buf
+         const char *format = SimTagDictionary::getString(IDSTR_KICKED_MESG);
+         sprintf(buf, format, boundedReason(format, reason, reasonText, sizeof(reasonText)));
+#line 1385
          pstream->getVC()->disconnect((BYTE *) buf, strlen(buf) + 1);
+         // stable build: the stream's id goes back to the pool, as CSDelegate::onConnectionDropped does; a
+         // disconnect from this side deletes the VC with no session callback, so retail 1.000 (0x46009C) never freed it.
+         managerIdGenerator.free(pstream->getId());
+#line 1386
          pstream->connectionDied();
          pstream->deleteObject();
       }
@@ -1405,11 +1506,26 @@ void ESCSDelegate::banPlayer(int playerId, int minutes, const char *reason)
          if((pstream = dynamic_cast<Net::PacketStream *>(obj)) != NULL)
          {
             char buf[ 512 ];
-            playerManager->onPlayerRemove(playerId);
-            sprintf(buf, SimTagDictionary::getString(IDSTR_BANNED_MSG), minutes,
-                    reason && *reason ? reason : SimTagDictionary::getString(IDSTR_NONE_GIVEN));
+            char reasonText[ 256 ];
+            // stable build : a ban from player::onRemove of the player being removed records the ban only;
+            // the outer call hangs up
+            bool removing = playerRemovalUnderWay(playerId);
+            if(!removing)
+               removePlayerMarked(playerManager, playerId);
+            if(pstream->getVC() == NULL)   // not reached by the paths above; a dead stream has no address to ban
+               return;
+            const char *format = SimTagDictionary::getString(IDSTR_BANNED_MSG);
+            // stable build: the reason (any length from a script) is cut so the message fits buf
+            sprintf(buf, format, minutes, boundedReason(format,
+                    reason && *reason ? reason : SimTagDictionary::getString(IDSTR_NONE_GIVEN), reasonText, sizeof(reasonText)));
+#line 1411
             addTimedString(pstream->getVC()->getAddressString(), float(minutes * 60) + manager->getCurrentTime());
+            if(removing)
+               return;
+#line 1412
             pstream->getVC()->disconnect((BYTE *) buf, strlen(buf) + 1);
+            managerIdGenerator.free(pstream->getId());   // stable build: as kick (retail 1.000 0x460180 kept it)
+#line 1413
             pstream->connectionDied();
             pstream->deleteObject();
          }

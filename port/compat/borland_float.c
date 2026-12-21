@@ -50,16 +50,18 @@ typedef union { long double ld; struct { bf_u64 m; unsigned short se; } p; } BfL
 
 /* ---------------------------------------------------------------------------------------------- math errors -- */
 void (__cdecl *port_matherr_report)(const char *text) = 0;
+void (__cdecl *port_matherr_log)(int why, const char *fun, double arg1, double arg2, double retval) = 0;   /* stable build */
 
 double __cdecl port_matherr(int why, const char *fun, double *arg1, double *arg2, double retval);
 double __cdecl port_matherr(int why, const char *fun, double *arg1, double *arg2, double retval)
 {
    static const char *const whyName[] = { "DOMAIN", "SING", "OVERFLOW", "UNDERFLOW", "TLOSS", "PLOSS" };
-   (void)arg1; (void)arg2;
    if (why == 4) return 0.0;          /* default _matherr: underflow flushed to 0, no message */
    if (why == 5) return retval;       /* total loss of significance: ignored */
    errno = (why == 2 || why == 3 || why == 4) ? ERANGE : EDOM;
-   if (port_matherr_report) {
+   if (port_matherr_log)              /* stable build: the game's logger, never a box */
+      port_matherr_log(why, fun, arg1 ? *arg1 : 0.0, arg2 ? *arg2 : 0.0, retval);
+   else if (port_matherr_report) {
       char msg[80];
       snprintf(msg, sizeof msg, "%s: %s error", fun, (why >= 1 && why <= 6) ? whyName[why - 1] : "?");
       port_matherr_report(msg);

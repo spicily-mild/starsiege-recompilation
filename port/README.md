@@ -81,6 +81,8 @@ cast, a comment) or guarded `#ifdef __clang__ ... #else original #endif`. Line n
 move (`AssertFatal` and friends expand `__LINE__`): `guard.py` and `lnedit.py` make line-neutral blocks, `linecheck.py
 REF FILES` checks the rule against the upstream commit, `linefix.py` repairs it. Files keep latin-1 and their own line
 endings. The port does not change what the game does and fixes no game bug.
+On the `stable` branch the fixes listed in `notes/STABILITY_FIXES.md` are the one exception: they change both builds,
+so there the Borland build is no longer byte-identical to 1.004 (`main` keeps the rule).
 
 `__BORLANDC__` is renamed `SS_BORLANDC` throughout `src/` (clang cannot define the former, and the MinGW headers test
 it); `SS_BORLANDC=0x520` is defined in `ssm.json`'s flags for Borland and by `build.py` for Clang, so both compilers
@@ -141,7 +143,14 @@ and `packing.md` (structure layout), `LINK.md`, `OMF2COFF.md`, `fixes_14files.md
   reciprocal for a division by a constant; Clang rounds on a store and divides. Last-bit differences are possible
   anywhere [I; one site M].
 - **Math error box:** the same text, title and flags as Borland's `_ErrorMessage` [M], shown in every process as 1.004
-  does. Borland's `_messagefile` branch is left out (unused in 1.004).
+  does. Borland's `_messagefile` branch is left out (unused in 1.004). **Branch `stable`: removed on purpose, in both
+  builds** (a client with many AI froze on a modal "acos: DOMAIN error" box): `port_start_1004` points `port_matherr_log`
+  (borland_float.c) at the game's rate-limited console logger `ssMathErrLog` (console.cpp) and leaves
+  `port_matherr_report` NULL; the Borland build defines its own `_matherr`/`_matherrl` (console.cpp) with the same
+  filter. Results and errno are unchanged [M: `run_matherr_test.sh`]; `port_error_message` stays and `float_gate.py`
+  still compares it.
+- **Stack reserve (branch `stable`):** 32 MB instead of 1.004's 1 MB (`build.py`; `ssm/link.py` for Borland): the
+  script call-depth limit needs it. Only address space is reserved.
 - **Uninitialised locals** (`notes/UNINIT.md`, `notes/SILENT_DIFFERENCES.md`): Clang reads 0 where 1.004 reads a
   leftover. Sites where it mattered were edited to 1.004's value; 11 rare cases are recorded, not edited (an unknown
   squad formation name, an odd `$Tell::Type`, an empty terrain mip area, HUD team masks outside 0/1/2/4/8 and more); a

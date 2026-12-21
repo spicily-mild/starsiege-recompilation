@@ -4,6 +4,9 @@
 # under wine.  Checks: (1) return values, errno and the report text of 18 calls IDENTICAL; (2) every box of the clang
 # build has hwnd NULL, the exe's own name as title and flags 0x12010 (MB_TASKMODAL | MB_ICONSTOP | MB_SETFOREGROUND,
 # 1.004 0x6d4294-0x6d42a5 with mbModalFlag 0x6d41f0 on NT): AS EXPECTED.
+# Stable branch (math-error freeze fix): both builds use the game's logger (Borland: its own _matherr, clang:
+# ssMathErrLog through port_matherr_log), so (1) also compares the LOG lines, standard error is empty in both, and
+# (2) expects NO box (the port_error_message box replica is still compared with Borland's by float_gate.py).
 # usage: WINEPREFIX=<borland-wine-prefix> BCC32=<bcc32-command> sh run_matherr_test.sh OUTDIR
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -28,5 +31,6 @@ tr -d '\r' < c_raw.txt | grep '^BOX ' > c_box.txt || true
 echo "matherr_test: $(grep -c errno b.txt) calls, $(tr -s '\r\n' '\n\n' < b_err.txt | grep -c .) Borland reports, $(wc -l < c_box.txt) boxes"
 if diff b.txt c.txt && cmp b_err.txt c_err.txt; then echo "matherr_test values and text: IDENTICAL"; else echo "matherr_test values and text: DIFFERENT"; fail=1; fi
 nb=$(wc -l < c_box.txt); ok=$(grep -c '^BOX 00000000|matherr_clang.exe|0x12010$' c_box.txt || true)
-if [ "$nb" -gt 0 ] && [ "$nb" = "$ok" ]; then echo "matherr_test box: AS EXPECTED"; else echo "matherr_test box: DIFFERENT"; cat c_box.txt; fail=1; fi
+if [ "$nb" = 0 ] && [ "$ok" = 0 ]; then echo "matherr_test box: AS EXPECTED"; else echo "matherr_test box: DIFFERENT"; cat c_box.txt; fail=1; fi
+nl=$(grep -c '^LOG ' b.txt || true); echo "matherr_test logger lines: $nl (Borland _matherr)"; [ "$nl" -gt 0 ] || fail=1
 exit ${fail:-0}

@@ -765,7 +765,13 @@ bool ITRCollision::collide(const Box3F& box)
 	collisionList->stepVector.set(0,0,0);
 	collisionList->clear();
 	polyBSP.nodeList.clear();
-	polyBSP.nodeList.reserve(400);
+	// stable build: collideBox keeps pointers into nodeList across increment(), so it must never reallocate.
+	// Visited nodes <= BSP nodes + leaves (<= nodes + 1): 2*size + 2 is an upper bound (Kronos engine log item (a)).
+	{
+		int maxNodes = geometry->nodeList.size() * 2 + 2;
+		polyBSP.nodeList.reserve(maxNodes > 400 ? maxNodes : 400);
+	}
+#line 769
 	polyBSP.cptr = this;
 	if ((polyBSP.rootNode = collideBox(0)) != 0) {
 		if (!polyBSP.rootNode->plane) {
@@ -805,7 +811,7 @@ ITRCollision::ITRPolyBSPClip::Node* ITRCollision::collideBox(int nodeIndex)
 	   ITRGeometry::BSPLeafWrap leafWrap
 	   	(const_cast<ITRGeometry*>(geometry),-(nodeIndex+1));
 		if (leafWrap.isSolid()) {
-			AssertFatal(polyBSP.nodeList.size() < 400,
+			AssertFatal(polyBSP.nodeList.size() < polyBSP.nodeList.capacity(),
 				"ITRCollision::collideBox: Out of nodes");
 			polyBSP.nodeList.increment();
 			PolyBSPClip::Node& pnode = polyBSP.nodeList.last();
@@ -822,7 +828,7 @@ ITRCollision::ITRPolyBSPClip::Node* ITRCollision::collideBox(int nodeIndex)
 		float distance = m_dot(plane,center) + plane.d;
 
 		if (fabs(distance) < radius) {
-			AssertFatal(polyBSP.nodeList.size() < 400,
+			AssertFatal(polyBSP.nodeList.size() < polyBSP.nodeList.capacity(),
 				"ITRCollision::collideBox: Out of nodes");
 			ITRPolyBSPClip::Node *fn = collideBox(node.front);
 			ITRPolyBSPClip::Node *bn = collideBox(node.back);

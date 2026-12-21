@@ -1242,6 +1242,13 @@ void Canvas::tabNext()
 void Canvas::addTabs(Control *ctrl)
 {
    Control::iterator i;
+   // Stable build (client crash dump): stock 1.004 read ctrl->isVisible() of a NULL control. rebuildTabList()
+   // passes topContentControl, which invalidateControl() sets to NULL when the content control goes away (the client being closed in a
+   // mission: SimCameraOrbit's unmount event -> HudManager::setCameraLabelVisible -> Control::setVisible -> rebuildTabList); a child
+   // that is not a Control gives NULL from the dynamic_cast below too. With no control there is nothing to add to the tab list.
+   if(!ctrl)
+      return;
+#line 1245
 	if(ctrl->isVisible())
    {
 		if(ctrl->wantsTabListMembership())

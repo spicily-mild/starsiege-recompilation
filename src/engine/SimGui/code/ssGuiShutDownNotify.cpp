@@ -14,7 +14,7 @@ void GuiShutDownNotifyController::onWake()
 }
 
 // of the two panels (0x223bf the notice, 0x223be the entry), show the one tagged and
-// hide the other.  Neither lookup is null-checked.
+// hide the other.  In 1.003 neither lookup was null-checked (the guard below is ours).
 //@WRITTEN 0x0050896c GuiShutDownNotifyController::showPanel
 void GuiShutDownNotifyController::showPanel(DWORD tag)
 {
@@ -22,7 +22,9 @@ void GuiShutDownNotifyController::showPanel(DWORD tag)
    for (int i = 0; i < 2; i++)
    {
       Control *ctrl = findControlWithTag(tags[i]);
-      ctrl->setVisible(tags[i] == tag);
+      if (ctrl)   // stable build: defensive guard; the 1.003 code did not test the lookup (a missing panel in a skin would crash here)
+         ctrl->setVisible(tags[i] == tag);
+#line 26
    }
 }
 
@@ -38,7 +40,11 @@ DWORD GuiShutDownNotifyController::onMessage(SimObject *sender, DWORD msg)
    {
       char buf[256];
       GuiTextEdit *edit = dynamic_cast<GuiTextEdit *>(findControlWithTag(IDKSC_EDT_MSG));
-      edit->getText(buf);
+      if (!edit)   // stable build: missing entry control (null or not a GuiTextEdit): no message, as a blank entry
+         buf[0] = 0;
+      else
+         edit->getText(buf);
+#line 42
       int  len      = strlen(buf);
       bool nonBlank = len != 0;
       if (nonBlank)

@@ -35,7 +35,7 @@ struct BMPHeader
 //the old reader.
 #define BITMAP_VERSION 0x00000000
 
-UInt32 GFXBitmap::sm_currSequenceNumber = 1;
+UInt32 GFXBitmap::sm_currSequenceNumber = 1; void (*GFXBitmap::sm_pDestroyHook)(GFXBitmap::CacheInfo&) = NULL;   // stable build: texture-name leak fix
 
 //================================================================
 // NAME

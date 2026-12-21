@@ -20,8 +20,8 @@ SimTelnetPlugin::~SimTelnetPlugin()
    Vector<TelnetClient>::iterator i;
    for(i = connectionList.begin(); i != connectionList.end(); i++)
       closesocket(i->fd);
-   if(acceptPort)
-      closesocket(acceptPort);
+   if(acceptSocket != INVALID_SOCKET)   // stable build: 1.004 closed acceptPort (the port number, not a socket)
+      closesocket(acceptSocket);
    WSACleanup();
 }
 
@@ -128,7 +128,7 @@ void SimTelnetPlugin::endFrame()
       int numBytes = recv(client->fd, recvBuf, sizeof(recvBuf), 0);
       if(numBytes == SOCKET_ERROR)
       {
-         // This arm drops the client without a closesocket.
+         // stable build: both erase arms close the socket at the erase below (1.004 leaked one handle per drop)
          if(WSAGetLastError() != WSAEWOULDBLOCK)
             eraseClient = true;
       }
@@ -184,7 +184,7 @@ void SimTelnetPlugin::endFrame()
                      send(client->fd, sendStr, strlen(sendStr), 0);
                      if(client->passcount > 3)
                      {
-                        closesocket(client->fd);
+                        // stable build: the socket is closed with the erase below
                         eraseClient = true;
                      }
                   }
@@ -216,7 +216,7 @@ void SimTelnetPlugin::endFrame()
             send(client->fd, reply, replyPos, 0);
       }
       if(eraseClient)
-         connectionList.erase(client);
+         closesocket(client->fd), connectionList.erase(client);   // stable build: every erase closes the socket
       else
          client++;
    }

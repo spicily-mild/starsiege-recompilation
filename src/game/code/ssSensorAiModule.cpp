@@ -21,6 +21,8 @@
 #include <ssRunTimer.h>
 #include <weaponArray.h>
 #include <simVolume.h>
+#include <string.h>                      // stable build: stricmp
+#line 24
 #include <ssCampaignSquadState.h>
 #include <BayesNet.h>
 #include <ssSubsysSensor.h>
@@ -170,6 +172,25 @@ static inline Weapon *hardPointAt( WeaponArray *weaponArray, Int32 i )
 // after the call; with draw * factor it re-reads.
 
 
+// stable build: the SimVolume each campaign pilot id (1..15) mounted last,
+// by object id; 0 = none. Looked up again on each use, so a deleted volume or another manager
+// gives 0 back from findPilotSoundVolume and a new one is made.
+static SimObjectId sPilotSoundVolumeId[ 0x10 ] = { 0 };
+
+static SimVolume *findPilotSoundVolume( SimManager *mgr, Int32 profile, const char *volName )
+{
+   if( mgr == 0 || profile <= 0 || profile >= 0x10 || volName == 0 )
+      return 0;
+   SimObjectId id = sPilotSoundVolumeId[ profile ];
+   if( id == 0 )
+      return 0;
+   SimVolume *vol = dynamic_cast<SimVolume *>( mgr->findObject( id ) );
+   if( vol == 0 || vol->getFileName() == 0 || stricmp( vol->getFileName(), volName ) != 0 )
+      return 0;
+   return vol;
+}
+
+#line 173
 // stores the profile, reloads when the vehicle is registered.
 // loadVehicleAiAndAmbient is the Vehicle member; it reads the manager from this->manager itself.
 //@WRITTEN 0x0047c698 Vehicle::setAiProfileAndReload
@@ -206,12 +227,31 @@ CampaignState *Vehicle::loadVehicleAiAndAmbient()
             {
                // sizeof( SimVolume ) is 0x70 original; the record owns the volume pointer and
                // this routine writes it.
-               pilotRecord->volume = new SimVolume;
+               // stable build: retail 1.000 (0x47B0BC) makes a new volume on
+               // every load (each vehicle, each setPilotId), and the older ones stay in the manager
+               // and in the resource manager's volume list. Reuse the one this pilot id already
+               // mounted in this manager. The record's pointer is not trusted for that (copies of
+               // the record share it and the manager may have deleted the volume); the id is looked
+               // up again and checked for type and file name.
+               SimVolume *mounted = findPilotSoundVolume( manager, aiProfileId, pilotRecord->soundVolName );
+               if( mounted != 0 )
+                  pilotRecord->volume = mounted;
+               else
+               {
+                  pilotRecord->volume = new SimVolume;
+#line 210
 
-               manager->addObject( pilotRecord->volume );
+                  manager->addObject( pilotRecord->volume );
 
-               // Mounts an archive; it does not read it.
-               pilotRecord->volume->open( pilotRecord->soundVolName );
+                  // Mounts an archive; it does not read it.
+                  pilotRecord->volume->open( pilotRecord->soundVolName );
+
+                  // this branch also runs for a negative id other than -1 when a roster record
+                  // carries one, so the table index is range-checked (review)
+                  if( aiProfileId > 0 && aiProfileId < 0x10 )
+                     sPilotSoundVolumeId[ aiProfileId ] = pilotRecord->volume->getId();
+               }
+#line 215
             }
             // else: record found, no filename -- fall straight through to the timers.
          }
@@ -853,8 +893,10 @@ bool Vehicle::loadTargetingBayesNet( char *netName )
    return false;
 }
 
-// The instance replaces the previous one without deleting it, the registerStateVariable results
-// are discarded, and every path returns false, even for a fully bound net.
+// Retail 1.000 (0x47CBC0) replaces the previous instance without deleting it; the stable build
+// deletes it first. The registerStateVariable results are discarded, and every path
+// returns false, even for a fully bound net.
+#line 858
 //@WRITTEN 0x0047e1cc Vehicle::loadPilotSkillBayesNet
 bool Vehicle::loadPilotSkillBayesNet( char *netName )
 {
@@ -870,6 +912,9 @@ bool Vehicle::loadPilotSkillBayesNet( char *netName )
       if( bool( bn ) )
       {
 
+         // stable build: free the instance of an earlier load (setPilotId reloads)
+         delete pilotSkillNet;
+#line 873
          pilotSkillNet = new BayesNetInstance( bn );
          bool bound = ( pilotSkillNet != 0 );
          pilotSkillNet->registerStateVariable( "Veteran", &veteranInput );
@@ -905,7 +950,11 @@ bool Vehicle::loadDetectionBayesNet( char *netName )
       if( bool( bn ) )
       {
 
-         detectionNet = new BayesNetInstance( bn );                       // no delete of a previous instance
+         // stable build: free the instance of an earlier load (setPilotId reloads);
+         // retail 1.000 0x47CD94 overwrites it
+         delete detectionNet;
+         detectionNet = new BayesNetInstance( bn );
+#line 909
          bool ok = ( detectionNet != 0 );
          ok &= detectionNet->registerStateVariable( "TrgtYes", &targetTouchedInput );
          ok &= detectionNet->registerStateVariable( "TrgtNo", &targetUntouchedInput );
@@ -957,7 +1006,11 @@ bool Vehicle::loadAggressionBayesNet( char *netName )
       if( bool( bn ) )
       {
 
-         aggressionNet = new BayesNetInstance( bn );                       // no delete of a previous instance
+         // stable build: free the instance of an earlier load (setPilotId reloads);
+         // retail 1.000 0x47D130 overwrites it
+         delete aggressionNet;
+         aggressionNet = new BayesNetInstance( bn );
+#line 961
          bool ok = ( aggressionNet != 0 );
          ok &= aggressionNet->registerStateVariable( "agrHi", &aggressionHighInput );
          ok &= aggressionNet->registerStateVariable( "agrLo", &aggressionLowInput );

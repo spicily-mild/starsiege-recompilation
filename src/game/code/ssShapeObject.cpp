@@ -636,8 +636,13 @@ void StaticShape::animationParamsChanged()
          part.m_thread = shapeInstance->CreateThread();
          part.m_animationTime = manager->getCurrentTime();
          part.m_thread->SetSequence( params.seqIndex, 0.0f, true );
-         const float timeScale = shapeInstance->getShape().getSequence( params.seqIndex ).fDuration /
-                                 params.animDuration;
+         // A slot whose duration is 0.0 (community maps) plays the sequence at its own length; the
+         // division by zero ended the server while the .mis loaded.
+         float timeScale = 1.0f;
+         if( params.animDuration != 0.0f )
+            timeScale = shapeInstance->getShape().getSequence( params.seqIndex ).fDuration /
+                        params.animDuration;
+#line 636
          part.m_thread->setTimeScale( timeScale );
          part.m_thread->SetTime( 0.0f );
       }

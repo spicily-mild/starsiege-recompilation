@@ -92,6 +92,11 @@ public:
    const char *tabComplete(const char *prevText, const char *bestMatch, int baseLen, bool);
 };
 
+// stable build: limits of script nesting (see FuncCallExprNode::eval, eval.cpp).  The exe's stack reserve is
+// raised from 1 MB to 32 MB in the link (ssm/link.py); stock overflowed at about 240 script frames.
+enum { SCRIPT_MAX_CALL_FRAMES = 1000, SCRIPT_MAX_EVAL_NESTING = 500 };
+
+#line 95
 class ExprEvalState
 {
 public:

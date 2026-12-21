@@ -147,6 +147,12 @@ void CSDelegate::onConnectionError(PacketStream *stream, const char* /*errorStri
 {
    // MUST at least disconnect/delete the stream...
    // if not, bad things will happen (error will leave ghost/net managers in bad state)
+   // stable build: a server's stream id goes back to the pool, as onConnectionDropped does (a disconnect
+   // from this side deletes the VC with no session callback, so the id was never freed).  A client's stream
+   // is ServerManagerId, not from this generator, hence the isServer test as there.
+   if(isServer)
+      managerIdGenerator.free(stream->getId());
+#line 150
    stream->disconnect();
    stream->deleteObject();
 }

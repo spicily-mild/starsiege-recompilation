@@ -32,6 +32,12 @@
 #if STARSIEGE_VERSION >= 1004
 #include "terrData.h"
 extern TerrainFile *createFileFromGridFile(GridFile *gf);
+namespace OpenGL {
+// stable build : the active OpenGL surface (gOGLSfc.cpp; declared the same way in grdBlock.cpp),
+// read by SimTerrain::load to rebuild a ghost's terrain file.
+extern OpenGL::Surface* g_surfaceActive;
+} // namespace OpenGL
+#line 35
 #endif
 #include "simSky.h"
 #include "simCanvas.h"
@@ -317,6 +323,15 @@ bool SimTerrain::load(const char *filename)
       {
          delete renderImage.terrainFile;
          renderImage.terrainFile = NULL;
+         // stable build : 1.004 made the file again only in surfaceEventCallback, which runs when
+         // onAdd registers it or when an OpenGL surface is created; a ghost reloaded after onAdd (unpackUpdate with
+         // TedFileMask, the editor's inspectRead, the "Load" command) kept a NULL file that RenderImage::render called.
+         // Tribes makes the file again here; this makes it the way the callback does, and only while an OpenGL surface
+         // exists (1.004's choice: no file for the software or Glide renderers).  At onAdd it is made here, a few lines
+         // before the registration's callback, which then finds it and does nothing.
+         if (OpenGL::g_surfaceActive != NULL)
+            surfaceEventCallback(OpenGL::Surface::CreateSurface, OpenGL::g_surfaceActive, (unsigned long)this);
+#line 320
       }
 #endif
 	  	renderImage.gridRender.setHeightRange(renderImage.gridFile->getHeightRange());
@@ -1394,7 +1409,12 @@ void SimTerrain::rebuildTerrainFile()
    }
 
    delete terrain->renderImage.terrainFile;
-   terrain->renderImage.terrainFile = createFileFromGridFile(terrain->renderImage.gridFile);
+   terrain->renderImage.terrainFile = NULL;
+   // stable build : createFileFromGridFile reads the grid file's material list without a test;
+   // make the file only when both are there (surfaceEventCallback's test), else leave it NULL (render then uses the grid).
+   if (bool(terrain->renderImage.gridFile) && terrain->renderImage.gridFile->getMaterialList() != NULL)
+      terrain->renderImage.terrainFile = createFileFromGridFile(terrain->renderImage.gridFile);
+#line 1398
 }
 
 //----------------------------------------------------------------------------
@@ -2038,7 +2058,9 @@ ColorF SimTerrain::calcIntensity( const Point3F& pos, const Point3F& normal, boo
             query.box.fMin = pos + context.pos;
             query.box.fMax = end + context.pos;
             query.mask = interiorMask;
-            SimContainer * root = findObject( manager, SimRootContainerId, root );
+            SimContainer * root = NULL;   // stable build: was passed uninitialised as findObject's third argument (retail 0x570d58)
+            root = findObject( manager, SimRootContainerId, root );
+#line 2032
             
 
             // do the mission los and the callback if a directional
@@ -2350,7 +2372,10 @@ void SimTerrain::RenderImage::render( TSRenderContext &rc )
 #if STARSIEGE_VERSION >= 1004
       // 1.004 renders through the terrain file on an OpenGL surface (no test of the file or of
       // gRenderSimTerrain, which Tribes has here).
-      else if(dynamic_cast<OpenGL::Surface*>(rc.getSurface()))
+      // stable build : only with a terrain file (Tribes tests it here); without one the
+      // grid path below draws the frame instead of a NULL call.
+      else if(terrainFile != NULL && dynamic_cast<OpenGL::Surface*>(rc.getSurface()))
+#line 2344
       {
 	      terrainFile->setVisibleDistance(myTerrain->getVisibleDistance());
          terrainFile->setHazeDistance(myTerrain->getHazeDistance());

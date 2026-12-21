@@ -164,6 +164,12 @@ public:
 //---------------------------------------------------------------------------------------------
 inline VehicleDefinition::VehicleDefinition()
 {
+   // stable build: no flyer command sets the radius, so a flyer's was leftover heap bytes; the drop point
+   // placement (esDropPointGroup.cpp) read it as a height, and a large one put a Banshee outside the world and ended the
+   // server (retail 1.000 0x57a1fe, dump R-064). hercColl and TankColl overwrite all four.
+   collisionCenter[ 0 ] = collisionCenter[ 1 ] = collisionCenter[ 2 ] = 0.0f;
+   collisionRadius = 0.0f;
+#line 167
    allowed = 1;
    regionNodeIndices = 0;
    auxiliaryNodeIndices = 0;

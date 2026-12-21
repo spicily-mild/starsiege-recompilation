@@ -116,6 +116,13 @@ SimInterior::setLightState(const UInt32 in_lightState)
    
    if (pInstance->setInteriorLightState(rm, in_lightState) == false)
       return false;
+#if STARSIEGE_VERSION >= 1004
+   // stable build: new lighting resources; a ghost with pages builds them
+   //  again, or OpenGL draws from lists of the old lighting
+   if (isGhost() == true && pInstance->lightMapsRegistered())
+      pInstance->reregisterLightMaps(ITRLightMapManager::get());
+#endif
+#line 119
    
    m_currentLightState = in_lightState;
 
@@ -209,6 +216,13 @@ SimInterior::unpackUpdate(Net::GhostManager* /*gm*/,
          setFilename(temp);
       } else {
          loadShape(temp);
+#if STARSIEGE_VERSION >= 1004
+         // stable build: onAdd alone registers a ghost's lightmap pages;
+         //  a shape loaded after it needs them too (OpenGL indexes them)
+         if (getInstance() != NULL)
+            getInstance()->reregisterLightMaps(ITRLightMapManager::get());
+#endif
+#line 212
       }
    }
 
@@ -309,6 +323,13 @@ void
 SimInterior::unloadResources()
 {
    if (renderImage.instance) {
+#if STARSIEGE_VERSION >= 1004
+      // stable build: a ghost frees its lightmap pages before the instance
+      //  goes (a reload after onAdd), or the key leaks
+      if (isGhost() == true)
+         renderImage.instance->releaseLightMaps(ITRLightMapManager::get());
+#endif
+#line 312
       delete renderImage.instance;
       renderImage.instance = NULL;
    }

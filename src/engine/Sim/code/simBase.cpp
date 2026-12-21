@@ -595,8 +595,11 @@ bool SimObject::processEvent(const SimEvent *event)
       SimConsoleEvent *evt = (SimConsoleEvent *) event;
       if(evt->argc == -1)
       {
-         Console->dbprintf(2, "SEVT: %d => %s", getId(), evt->argBuffer);
-         Console->evaluate(evt->argBuffer, evt->echo, NULL, evt->privilegeLevel);
+         // stable build: getEvalText() is argBuffer, or the heap copy of a longer string (simConsoleEvent.h);
+         // the trace line is cut at 960 characters, as dbprint formats into a 1024-byte stack buffer
+         Console->dbprintf(2, "SEVT: %d => %.960s", getId(), evt->getEvalText());
+         Console->evaluate(evt->getEvalText(), evt->echo, NULL, evt->privilegeLevel);
+#line 600
       }
       else
          Console->execute(evt->argc, evt->argv);

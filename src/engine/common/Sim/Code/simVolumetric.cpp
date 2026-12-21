@@ -237,8 +237,14 @@ drawSquare(Point3F a, Point3F b, Point3F /*c*/, Point3F d, TS::PointArray *pa, W
    frtv *= rtvlen;
 
    for(i = 0; i < destPoints; i++)
+   {
+#line 240
       v[i].fVertexIndex = pa->addPoint((frtv * octoPoints[i].x) + (
             ffdv * octoPoints[i].y) + a);
+      // render() sets useTextures(textCoord), 4 entries; v[] is otherwise uninitialised
+      v[i].fTextureIndex = i & 3;
+   }
+#line 242
    pa->drawPoly ( destPoints, v, 0 );
 
    return;

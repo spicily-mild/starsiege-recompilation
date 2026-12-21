@@ -286,6 +286,13 @@ SimInteriorShape::setLightState(const UInt32 in_lightState)
       AssertFatal(manager != NULL, "How did we get here wo/ a manager?");
       ResourceManager* rm = SimResource::get(manager);
       m_pITRInstance->setInteriorLightState(rm, in_lightState);
+#if STARSIEGE_VERSION >= 1004
+      // stable build: the lighting resources were swapped; a ghost that has
+      //  pages builds them again from the new lighting (OpenGL reads them)
+      if (isGhost() == true && m_pITRInstance->lightMapsRegistered())
+         m_pITRInstance->reregisterLightMaps(ITRLightMapManager::get());
+#endif
+#line 289
    }
    
    setMaskBits(InitialUpdate);
@@ -430,6 +437,13 @@ SimInteriorShape::reloadResources()
    setIsContainer(false);
 
    if (m_pITRInstance != NULL) {
+#if STARSIEGE_VERSION >= 1004
+      // stable build: a ghost reloaded after onAdd frees its lightmap pages
+      //  before the instance goes, or the key leaks and the pages fill up
+      if (isGhost() == true)
+         m_pITRInstance->releaseLightMaps(ITRLightMapManager::get());
+#endif
+#line 433
       delete m_pITRInstance;
       m_pITRInstance = NULL;
    }
@@ -1127,6 +1141,14 @@ void SimInteriorShape::unpackUpdate(Net::GhostManager* gm,
          setIsContainer(isContainer);
          setShapeStates(initState, destState);
          setLightState(lightState);
+#if STARSIEGE_VERSION >= 1004
+         // stable build: the instance was rebuilt after onAdd, which alone
+         //  registered the lightmap pages; without this the OpenGL renderer
+         //  indexes an empty list (memstar's "interior property apply" fix)
+         if (m_pITRInstance != NULL)
+            m_pITRInstance->reregisterLightMaps(ITRLightMapManager::get());
+#endif
+#line 1120
       } else {
          // First update, just set, and wait for onAdd()
          //

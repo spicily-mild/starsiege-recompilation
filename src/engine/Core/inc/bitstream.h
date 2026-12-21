@@ -66,6 +66,21 @@ public:
    void setBit(int bitCount, bool set);
    bool testBit(int bitCount);
 
+   // stable build: skip n bytes of a field whose length the packet gave (a length the reader refuses to store).
+   // Keeps the rest of the packet in step; a length that is negative or runs past the read limit sets error and
+   // moves the position past the limit, so every later read declines.  Wire format untouched (read side only).
+   void skipBytes(int n)
+   {
+      if(n < 0 || n > ((maxReadBitNum - bitNum) >> 3))
+      {
+         error = true;
+         bitNum = maxReadBitNum + 1;
+         return;
+      }
+      bitNum += n << 3;
+   }
+
+#line 69
    bool isFull() { return bitNum > (bufSize << 3); }
    bool isValid() { return !error; }
 

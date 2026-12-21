@@ -22,6 +22,8 @@
 #include <ssActionCoordinator.h>
 #include <cameraEvents.h>
 #include <simCameraEasy.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 25
 
 
 // Original .data floats the class reads by address (written by nothing:
@@ -716,7 +718,7 @@ void SimCameraEasy::updateCombat()
       r0 = r1 = ( -qb - m_sqrt( disc ) ) / ( 2.0f * k );
 
    float cosB = ( r0 * r0 + dist * dist - r1 * r1 ) / ( 2.0f * r0 * dist );
-   float sinB = m_sin( m_acos( cosB ) );
+   float sinB = m_sin( m_acosSafe( cosB ) );   // stable build: domain guard, no Borland math-error box (m_domain.h)
 
    Point3F dir = b - a;
    if( dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f )

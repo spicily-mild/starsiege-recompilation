@@ -585,7 +585,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          }
          if( argc == 3 )
          {
-            SimObject *obj = serverManager->findObject( argv[1] );
+            SimObject *obj = ( serverManager ? serverManager->findObject( argv[1] ) : 0 );
             if( obj )
             {
                ( (UInt8 *)obj )[0xb18] = ( stricmp( argv[2], "false" ) != 0 );
@@ -826,7 +826,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          {
             for( int i = 1; i < 4; i++ )
             {
-               SimObject *mate = serverManager->findObject( avar( "PlayerSquad\\squadmate%i", i ) );
+               SimObject *mate = ( serverManager ? serverManager->findObject( avar( "PlayerSquad\\squadmate%i", i ) ) : 0 );
                if( mate )
                   ( (Vehicle *) mate )->maybePostRandomChatMessage( 0x2b, 1, 1.0f, 5.0f, 0 );
             }
@@ -2004,7 +2004,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             break;
          }
          {
-            SimObject *obj = serverManager->findObject( (SimObjectId)atoi( argv[1] ) );
+            SimObject *obj = ( serverManager ? serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) : 0 );
             if( obj )
                return obj->getName();
             return "";
@@ -2018,7 +2018,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             break;
          }
          {
-            SimObject *obj = serverManager->findObject( argv[1] );
+            SimObject *obj = ( serverManager ? serverManager->findObject( argv[1] ) : 0 );
             if( obj )
             {
                sprintf( m_text, "%d", obj->getId() );
@@ -2071,7 +2071,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                rep = pm->findEntryById( n );
             else
             {
-               SimObject        *obj = serverManager->findObject( n );
+               SimObject        *obj = ( serverManager ? serverManager->findObject( n ) : 0 );
                Vehicle *veh = dynamic_cast<Vehicle *>( obj );
                if( veh )
                   return maskToTagString( (UInt8)veh->team, serverManager );
@@ -2245,7 +2245,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( argv[1] ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( argv[1] ) : 0 ) );
             if( veh && !( (UInt8 *)veh )[0x9d0] )
                return "true";
          }
@@ -2259,7 +2259,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( argv[1] ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( argv[1] ) : 0 ) );
             if( veh )
                return veh->cloakBitSet() ? "true" : "false";
             console->printf( "isCloaked: cannot locate vehicle %s", argv[1] );
@@ -2273,8 +2273,8 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
       case Cmd_getDistance:
          if( argc == 3 )
          {
-            SimObject *o1 = serverManager->findObject( argv[1] );
-            SimObject *o2 = serverManager->findObject( argv[2] );
+            SimObject *o1 = ( serverManager ? serverManager->findObject( argv[1] ) : 0 );
+            SimObject *o2 = ( serverManager ? serverManager->findObject( argv[2] ) : 0 );
             if( o1 && o2 )
             {
                SimObjectTransformQuery q1;
@@ -2299,8 +2299,8 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
       case Cmd_getGroupDistance:
          if( argc == 3 )
          {
-            SimObject *a = serverManager->findObject( argv[1] );
-            SimObject *b = serverManager->findObject( argv[2] );
+            SimObject *a = ( serverManager ? serverManager->findObject( argv[1] ) : 0 );
+            SimObject *b = ( serverManager ? serverManager->findObject( argv[2] ) : 0 );
             if( !a || !b )
             {
                console->printf( "getDistance( obj1, obj2 );" );
@@ -3178,7 +3178,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          {
          for( int i = 1; i < argc; i++ )
          {
-            SimObject *obj = serverManager->findObject( argv[i] );
+            SimObject *obj = ( serverManager ? serverManager->findObject( argv[i] ) : 0 );
             if( obj )
             {
                SimSet *set = dynamic_cast<SimSet *>( obj );
@@ -3867,7 +3867,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) : 0 ) );
             if( veh && veh->navMarker )
             {
                SimObjectTransformQuery q;
@@ -3891,7 +3891,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) : 0 ) );
             if( veh && veh->navMarker )
             {
                sprintf( m_text, "%d", ( (SimObject *)veh->navMarker )->getId() );
@@ -3908,7 +3908,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) : 0 ) );
             if( veh && veh->trackedTarget )
             {
                sprintf( m_text, "%d", veh->trackedTarget->getId() );
@@ -3925,7 +3925,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 2 )
          {
             Vehicle *veh =
-               dynamic_cast<Vehicle *>( serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) );
+               dynamic_cast<Vehicle *>( ( serverManager ? serverManager->findObject( (SimObjectId)atoi( argv[1] ) ) : 0 ) );
             if( veh )
             {
                sprintf( m_text, "%f", (double)veh->shieldRecord.getCurrentWeight() );
@@ -4328,11 +4328,11 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          break;
 
       //------------------------------------------------------------------ 165 regOk
-      // The registry value is there: "true".  It is not: the version string with its second
-      // character made '.', set as $Version, AND -- the original anti-tamper trap -- a
-      // SimMessageEvent whose target pointer is the plugin world's manager + 0x8218 +
-      // 16652 * (GetTickCount() % 100000), due 240 + GetTickCount() % 180 seconds from now and
-      // posted on that world.  The message field is left as new left it, as in the original.
+      // The registry value is there: "true".  It is not: stock 1.000 to 1.004 changed $Version's second
+      // character to '.' and posted a SimMessageEvent to a made-up object address (manager + 0x8218 +
+      // 16652 * (GetTickCount() % 100000)), due 240 to 419 s later: a planted crash for a folder copied without
+      // its installer's registry key (the community's "5-Min & Portable Crash Fix" comments the call out of
+      // console.cs).  Stable build: say it in the console, leave $Version alone, plant nothing.
       case Cmd_regOk:
          if( argc != 3 )
          {
@@ -4352,16 +4352,8 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                }
                reg.close();
             }
-            char version[ 12 ];
-            formatVersionString( version );
-            version[1] = '.';
-            Console->setVariable( "Version", version );
-            SimMessageEvent *trap = new SimMessageEvent;
-            trap->address.pObject   = (SimObject *)( (char *)manager + 0x8218 + ( GetTickCount() % 100000 ) * 16652 );
-            trap->address.objectId  = -1;
-            trap->address.managerId = 0;
-            trap->time = manager->getCurrentTime() + 240.0f + (float)(UInt32)( GetTickCount() % 180 );
-            manager->postEvent( trap, false );
+            Console->printf( "regOk: no registry value %s in %s (a copied folder); the stock game's delayed crash is off", argv[2], argv[1] );
+#line 4344
             return "true";
          }
 
@@ -4452,7 +4444,9 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             bool  ignore   = true;
             if( argc == 3 )
                ignore = ( stricmp( argv[2], "true" ) == 0 );
-            scheduler->ignorePlayer( playerId, ignore );
+            if( scheduler )                     // stable build (1.004 path): no chat scheduler, nothing to ignore
+               scheduler->ignorePlayer( playerId, ignore );
+#line 4435
          }
          break;
 #endif

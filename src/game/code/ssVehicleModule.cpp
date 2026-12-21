@@ -1152,6 +1152,12 @@ void Vehicle::updateViewShake()
 //@WRITTEN 0x0046a64c Vehicle::refreshOrderTargetEntry
 ESNavMarker *Vehicle::refreshOrderTargetEntry()
 {
+   // Stable build (memstar mapviewRenderFixUnk, ExeFixes.cpp:1925, 1.004 0x46c070 = this 16-byte function, 1.000 0x4690b8): the map view's
+   // task list (drawTaskListEntries) asks the control object, which is null while the player has no vehicle; the retail code read
+   // orderTargetMarkerId through the null this. A null vehicle has no order target. (Borland keeps a test of this.)
+   if( this == 0 )
+      return 0;
+#line 1150
    return esFindVisibleMarkerById( orderTargetMarkerId, getManager() );
 }
 
@@ -3470,6 +3476,19 @@ void Vehicle::computeSubsystemStatusCode()
 //@WRITTEN 0x0046e79c Vehicle::createGhostRefRecord
 void Vehicle::createGhostRefRecord( Int32 kind )
 {
+   // stable build: the owner's ghost index is looked up first and the record is allocated only when there is
+   // one.  The original allocated it first and returned without freeing it when idx < 0 (a vehicle with no owner
+   // stream, e.g. every AI vehicle: 0x24 bytes lost per hit, shield or capacitor use).  What is posted, and when,
+   // is unchanged; no switch, as nothing but the leaked memory differs.
+   Net::PacketStream *found   = (Net::PacketStream *) getManager()->findObject(
+                                        ownerClientId );
+   Int32 idx = found ? found->getGhostManager()->getGhostIndex( this ) : -1;
+
+   // Signed: a ghost index of 0 is accepted.
+   if( idx < 0 )
+      return;
+
+#line 3468
    // The record is a SimMessageEvent; every field store below is the original one, in order.
    SimMessageEvent *rec = new SimMessageEvent;                 // operator new(0x24); the inlined constructor chain
                                                                // stores the vtables, type 0x401 and the zeroed fields (no null test: the original code faults)
@@ -3477,17 +3496,7 @@ void Vehicle::createGhostRefRecord( Int32 kind )
    rec->flags |= 0x19UL;
                                                                //   Ordered | ToGhost
    rec->message = kind;
-
-   // The owner id is the argument to the lookup and the manager word of the record below; it is
-   // read twice, as in the original.
-   Net::PacketStream *found   = (Net::PacketStream *) getManager()->findObject(
-                                        ownerClientId );
-   Int32 idx = found ? found->getGhostManager()->getGhostIndex( this ) : -1;
-
-   // Signed: a ghost index of 0 is accepted. The record is left unposted and unfreed on failure,
-   // as in the original.
-   if( idx < 0 )
-      return;
+#line 3486
 
    // The event's address: the ghost index and the owner's manager id.
    rec->address.set( idx, ownerClientId );
@@ -4306,7 +4315,16 @@ void Vehicle::setTrackedTarget( SimObject *target )
 
       if( !trackedTarget->isRemoved() )
       {
-         clearNotify( trackedTarget );
+         // stable build (a crash with 192 AI on the TDM To Your Knees map): the vehicle has ONE delete-notify link to an
+         // object (SimObjectList::pushBack dedups), shared by trackedTarget and the AI task's
+         // targetBlock.target. Under HoldPosition (= SS_VEHICLE_ORDER_TASK_SUPPRESS) the task is not
+         // cleared below, so 1.004 dropped the link the task still relied on; when that object was
+         // deleted the task kept a freed pointer and the next setTargetObject (an 'order formation')
+         // crashed in clearNotify on it. Keep the link while the task still holds the object.
+         if( !( taskController && orderFlags.test( SS_VEHICLE_ORDER_TASK_SUPPRESS )
+                && (SimObject *) taskController->targetBlock.target == trackedTarget ) )
+            clearNotify( trackedTarget );
+#line 4305
          if( taskController && !orderFlags.test( SS_VEHICLE_ORDER_TASK_SUPPRESS ) )
             taskController->clearTaskOnTargetDeleted( trackedTarget );
          if( SimGame::get()->getManager( SimGame::SERVER ) == manager )
@@ -7199,6 +7217,12 @@ void Vehicle::postTeamAdjustedChatMessage( Int32 tag, Int32 textArg )
    if( destructionState != 0 )
       return;
 
+   // Stable build: a vehicle without a computer has no type row ("No computer" crash; memstar ExeFixes.cpp:1170,
+   // NoComputerFix tests [vehicle+0xAFC] and leaves the function).
+   if( !computerRecord.typeRow )
+      return;
+
+#line 7187
    if( computerRecord.typeRow->chatVoiceVariant == 1 && tag > IDCV_FIRST_HUMAN_CV && tag < IDCV_LAST_HUMAN_CV )
       tag += 0xc8;
    else if( computerRecord.typeRow->chatVoiceVariant == 2 && tag > IDCV_FIRST_CYBRID_CV && tag < IDCV_LAST_CYBRID_CV )

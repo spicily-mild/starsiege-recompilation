@@ -2074,3 +2074,4 @@ StreamStatus VolumeStream::getStatus() const
 #ifdef __clang__
 typedef char port_assert_VolumeItem_is_17[sizeof(VolumeItem) == 17 ? 1 : -1]; // Borland -a1 layout (pragma pack 1 in volstrm.h)
 #endif
+#line 2074

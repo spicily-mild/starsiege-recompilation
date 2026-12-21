@@ -253,7 +253,12 @@ bool SimContainer::updateObject(SimContainer* object)
 			con = con->container;
 		AssertFatal(con,"SimDefaultContainer::updateObject: "
 			"No parent container");
-		con->addObject(object);
+		// Stable build: the assert is compiled out, and a client that sends
+		// a nav (or any object) at an invalid location walks off the end of
+		// the parent chain; con is then 0 and addObject crashed the server.
+		if (con)
+			con->addObject(object);
+#line 257
 	}
 	return true;
 }
@@ -745,10 +750,15 @@ void SimContainerRenderContext::unlock()
       SimManager* pManager = viewportObject->getManager();
       SimTerrain* pTerrain = (SimTerrain*)pManager->findObject(SimTerrainId);
 
-      float begin = pTerrain->getHazeDistance();
-      float end   = pTerrain->getVisibleDistance();
+      // stable build: a mission without terrain returns NULL here (memstar TerrainCrashCatcher, 1.003 0x589f98, detour 0x589fc5)
+      if (pTerrain != NULL) {
+         float begin = pTerrain->getHazeDistance();
+         float end   = pTerrain->getVisibleDistance();
+#line 750
 
-      pOGLSfc->setFogDists(begin, end);
+         pOGLSfc->setFogDists(begin, end);
+      }
+#line 752
    }
 
    for(ptr = backgroundList.begin(); ptr != backgroundList.end(); ptr++)

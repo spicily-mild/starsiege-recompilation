@@ -73,10 +73,17 @@ double __cdecl port_ceil(double x);
 
 /* Borland's default _matherr: UNDERFLOW gives 0 silently, TLOSS the NaN silently, the others set errno (EDOM/ERANGE)
    and report "name: WHY error" (in 1.004, a GUI program, the Borland RTL shows that text in a message box).  The port
-   calls this hook with the text; NULL (the default) writes nothing.  port_start_1004 (borland_rtl.c) points it at
-   port_error_message, the replica of Borland's _ErrorMessage (the box, as 1.004); gate: tests/float_gate.py (the
+   calls this hook with the text; NULL (the default) writes nothing.  The clang port's port_start_1004 pointed it at
+   port_error_message, the replica of Borland's _ErrorMessage (the box, as 1.004); the stable build sets
+   port_matherr_log below instead and leaves this NULL; gate: tests/float_gate.py (the
    console branch against a bcc32 probe, every message of the sweep) and tests/run_matherr_test.sh (the box branch). */
 extern void (__cdecl *port_matherr_report)(const char *text);
+/* stable build (math-error freeze fix): when set, port_matherr calls this with the whole error instead of
+   port_matherr_report (why as Borland's _mexcep, the function name, the arguments as Borland's __matherr fills
+   struct exception: a NULL argument pointer gives 0, and the result).  port_start_1004 points it at the game's
+   rate-limited console logger (console.cpp ssMathErrLog) and no longer at the modal box: a math error never stops
+   the game.  Result and errno are unchanged (set by port_matherr before the call). */
+extern void (__cdecl *port_matherr_log)(int why, const char *fun, double arg1, double arg2, double retval);
 
 #ifdef __cplusplus
 }

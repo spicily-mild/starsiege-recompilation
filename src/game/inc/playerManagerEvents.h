@@ -60,6 +60,8 @@ class GameStatusEvent : public SimEvent
 {
   public:
    GameStatusEvent()   { type = GameStatusEventType; flags.set( Guaranteed ); flags.set( Ordered ); }
+   void unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream );   // stable build: refused at a server
+#line 63
    DECLARE_PERSISTENT( GameStatusEvent );                  // getClass (registered: no other class holds 0x45d now)
 };
 
@@ -72,6 +74,8 @@ class PlayerResumeEvent : public SimEvent
    // { 0, PlayerManagerId, id }.  Original has no standalone copy of either constructor.
    PlayerResumeEvent( Int32 id ) { type = PlayerResumeEventType; flags.set( Guaranteed ); flags.set( Ordered );
                                    address.set( PlayerManagerId, id ); }
+   void unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream );   // stable build: refused at a server
+#line 75
    DECLARE_PERSISTENT( PlayerResumeEvent );
 };
 
@@ -88,8 +92,10 @@ class ServerPriorityMessageEvent : public SimEvent
    ServerPriorityMessageEvent() { type = ServerPriorityMessageEventType; flags.set( Guaranteed ); flags.set( Ordered ); }
    // The (id, text) inline constructor storeSecondaryManagerString inlines: the address
    // { 0, PlayerManagerId, id } and strncpy( text, msg, 0xff ) after the flags.
+   // stable build: text[255] = 0 after the copy (retail leaves a 255+ character text unterminated; pack's strlen then ran on).
+#line 91
    ServerPriorityMessageEvent( Int32 id, const char *msg ) { type = ServerPriorityMessageEventType; flags.set( Guaranteed ); flags.set( Ordered );
-                                                             address.set( PlayerManagerId, id ); strncpy( text, msg, 0xff ); }
+                                                             address.set( PlayerManagerId, id ); strncpy( text, msg, 0xff ); text[ 255 ] = 0; }
    virtual void pack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream );
    virtual void unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream );
 };

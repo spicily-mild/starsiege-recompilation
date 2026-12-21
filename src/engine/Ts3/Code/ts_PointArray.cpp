@@ -613,7 +613,9 @@ void PointArray::drawPoly( int count, VertexIndexPair const* indices,
       TransformedVertex *vert = &fVerts[offset + indices->fVertexIndex];
 
       int vis = vert->fStatus;
-      if (usesFlags & usesTextures)
+      // a volumetric DML carries no texture array (memstar volumetric render crash)
+      if ((usesFlags & usesTextures) && fpTextureArray)
+#line 617
          vert->fTextureCoord = fpTextureArray[indices->fTextureIndex];
 #if STARSIEGE_VERSION >= 1004
       if (gPointArrayHack)

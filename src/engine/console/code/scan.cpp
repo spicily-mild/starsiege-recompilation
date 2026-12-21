@@ -594,6 +594,8 @@ static	CMD_state_t CMD_sbuf [YYLMAX+1];	/* state buffer */
 static	int	CMD_end = 0;		/* end of pushback */
 static	int	CMD_start = 0;		/* start state */
 static	int	CMD_lastc = YYNEWLINE;	/* previous char */
+extern int gCMDScanOverflow;
+#line 191
 YY_DECL	int	CMDleng = 0;		/* CMDtext token length */
 #ifdef YYEXIT
 static	int CMDLexFatal;
@@ -803,10 +805,15 @@ YYDECL {
 		YY_DEBUG(m_textmsg(1547, "<state %d, i = %d>\n", "I num1 num2"), CMDst, i);
 		if (i >= YYLMAX) {
 			YY_FATAL(m_textmsg(1548, "Token buffer overflow", "E"));
-#ifdef YYEXIT
-			if (CMDLexFatal)
-				return -2;
-#endif /* YYEXIT */
+			/* stable build: the retail path returned -2, a token the parser's tables do not
+			 * cover (a read past them: 0xC0000005 on a 4096+ character token in a test).  Flag it
+			 * and end the input; CMDConsole::evaluate drops the statements and reports it. */
+			gCMDScanOverflow = 1;
+			CMDeof = 0;
+			CMDleng = 0;
+			CMD_end = 0;
+			return 0;
+#line 397
 		}	/* endif */
 
 		/* get input char */
@@ -1270,6 +1277,8 @@ unput(c)
  * Scan identifier.
  */
 
+int gCMDScanOverflow = 0;   /* stable build, see scan.l */
+#line 133
 static const char *scanBuffer;
 static const char *fileName;
 static int scanIndex;
@@ -1277,11 +1286,17 @@ static int scanIndex;
 // One unconditional print through CMDConsole::getLocked() of the
 // string of 66 asterisks, the file name and the line; no NULL-file-name branch.
 //@WRITTEN 0x005e749c CMDerror
+// stable build : the "file name" is the whole script text for eval/schedule/console input (evaluate passes the
+// text itself when it has no file), and dbprint formats into a 1,024-byte stack buffer with vsprintf, so a long text
+// with a syntax error overran it (stock 1.004 fault).  The name is cut to 896 characters: 66 + 1 + 896 + " Line: " +
+// 11 digits + " - SYNTAX ERROR." + NUL = 998 bytes at most.  A real file name is never that long, so file errors print
+// as before.
+#line 140
 void CMDerror(char * s, ...)
 {
    CMDConsole::getLocked()->printf(
       "******************************************************************"
-      " %s Line: %d - SYNTAX ERROR.",
+      " %.896s Line: %d - SYNTAX ERROR.",
       fileName, lineIndex);
 }
 

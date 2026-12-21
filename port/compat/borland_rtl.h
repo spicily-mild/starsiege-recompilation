@@ -115,7 +115,8 @@ static __inline void port_fpu_ftol_1004(void)
 void port_seh_begin(jmp_buf *buf);
 int port_seh_end(void);
 /* First statement of WinMain in the clang build: no-op ucrt invalid-parameter handler, math error reports through
-   port_error_message (as 1.004: a message box), then port_fpu_set_1004(). */
+   port_matherr_log to the game's console logger ssMathErrLog (stable build; 1.004 and the clang port before it:
+   port_error_message, a message box), then port_fpu_set_1004(). */
 void port_start_1004(void);
 /* Borland's _ErrorMessage (borland_rtl.c): port_is_gui 1 (1.004's ___isGUI) shows the box through port_messagebox. */
 extern unsigned char port_is_gui;

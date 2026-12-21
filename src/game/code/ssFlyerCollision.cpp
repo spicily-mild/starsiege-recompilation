@@ -7,6 +7,8 @@
 #include <ssFlyerCollisionBasis.h>
 #include <ssShapeNodes.h>
 #include <aiBayesNet.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 10
 
 class SSFlInstanceAccess : public TS::ShapeInstance
 {
@@ -146,7 +148,7 @@ bool SSFlyerCollisionBasis::flyerBuildCollisionBasis( Point3F *normal,
    axis.y = axisScale * axis.y;
    axis.z = axisScale * axis.z;
    cosine = 1.0f - (1.0f - m_dot(direction, *normal)) * fraction;
-   AngAxisF rotation(axis, m_acos(cosine));
+   AngAxisF rotation(axis, m_acosSafe(cosine));   // stable build: domain guard, no Borland math-error box (m_domain.h)
    RMat3F rotationMatrix;
    rotation.makeMatrix(&rotationMatrix);
    RMat3F previous = *matrix;

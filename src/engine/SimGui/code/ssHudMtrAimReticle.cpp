@@ -22,6 +22,8 @@
 #include <PlayerManager.h>
 #include <ssTeamRelation.h>
 #include <grdFile.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 25
 
 
 // loadHudElementResource's bitmap counts: the first array holds two bitmaps, the second three.
@@ -694,7 +696,7 @@ void HudMtrAimReticle::renderNavPointMarkers( GFXSurface *surface, TS::Camera *c
          cosine = 1.0f;
       else if( cosine < -1.0f )
          cosine = -1.0f;
-      float angle = m_acos( cosine );
+      float angle = m_acosSafe( cosine );   // stable build: a NaN (zero-length vector normalized) gives 0
       if( side < 0.0f )
          angle = -1.0f * angle;
       AngAxisF turn( vehicleUp, angle );

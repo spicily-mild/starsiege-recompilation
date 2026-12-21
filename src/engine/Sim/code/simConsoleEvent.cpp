@@ -12,17 +12,33 @@
 IMPLEMENT_PERSISTENT_TAG(SimConsoleEvent, SimConsoleEventType);
 IMPLEMENT_PERSISTENT(SimConsoleScheduler);
 
+// stable build: an eval string (argc == -1) that fits argBuffer goes there as before; a longer one is
+// kept in an owned heap copy (freed by ~SimConsoleEvent), so no length is cut and no heap is overrun.
+void SimConsoleEvent::setEvalText(const char *text)
+{
+   delete [] longEvalText;
+   longEvalText = NULL;
+   int len = strlen(text);
+   if(len < (int) sizeof(argBuffer))
+      strcpy(argBuffer, text);
+   else
+   {
+      longEvalText = new char[len + 1];
+      strcpy(longEvalText, text);
+      argBuffer[0] = 0;
+   }
+}
+
+#line 15
 void SimConsoleEvent::postFocused(const char *buf, bool in_echo, int privLevel)
 {
    SimConsoleEvent *evt = new SimConsoleEvent;
    evt->address.objectId = 0;
-   strcpy(evt->argBuffer, buf);
+   evt->setEvalText(buf);   // stable build: was strcpy into argBuffer (twice), unbounded
    evt->privilegeLevel = privLevel;
    evt->argc = -1;
    evt->echo = in_echo;
-
-   strcpy(evt->argBuffer, buf);
-   evt->privilegeLevel = privLevel;
+#line 26
 
    SimManager *manager = SimGame::get()->getManager();
    if(manager)
@@ -38,13 +54,23 @@ void SimConsoleEvent::post(SimManager *manager, SimObjectId managerId, int argc,
    evt->flags |= SimEvent::Guaranteed | SimEvent::Ordered;
    int len = 0;
    if(argc > MaxArgs)
+   {
+      delete evt;   // stable build: 1.004 and retail 1.000 (0x5916A4) returned here without freeing evt
+#line 41
       return;
+   }
+#line 42
    int i;
    for(i = 0; i < argc;i ++)
    {
       int slen = strlen(argv[i]) + 1;
       if(len + slen  > MaxBufferSize)
+      {
+         delete evt;   // stable build: same leak as above (retail 0x5916A4 too)
+#line 47
          return;
+      }
+#line 48
       strcpy(evt->argBuffer + len, argv[i]);
       evt->argv[i] = evt->argBuffer + len;
       len += slen;
@@ -57,7 +83,7 @@ void SimConsoleEvent::schedule(SimManager *manager, const char *evalString, floa
 {
    SimConsoleEvent *evt = new SimConsoleEvent;
    evt->address.objectId = SimConsoleSchedulerId;
-   strcpy(evt->argBuffer, evalString);
+   evt->setEvalText(evalString);   // stable build: was an unbounded strcpy (retail 0x5917B8 too)
    evt->time = manager->getCurrentTime() + timeDelta;
    evt->argc = -1;
    evt->privilegeLevel = 0;

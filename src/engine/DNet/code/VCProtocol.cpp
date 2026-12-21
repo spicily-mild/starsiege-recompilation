@@ -218,9 +218,22 @@ void VCProtocol::receive(BYTE *data, int datalen, DWORD recvTime)
 
    // the high bit of pack[1] determines if it was a game info packet or not
 
+   // stable build: at most 16 ack runs fit packetAcks; a stock sender writes at most 16 (buildAckHeader scans the
+   // 31 window slots other than `last`, and set and unset slots that alternate give 16 runs of one);
+   // a header with more is dropped before anything in it is used.
+#line 221
    UInt32 ackCount = 0;
-   while((packetAcks[ackCount].count = pstream.readInt(3)) != 0)
+   int runCount;
+   while((runCount = pstream.readInt(3)) != 0)
+#line 223
    {
+      if(ackCount >= 16)
+      {
+         log_file.log(LOG_ERROR,"VCProtocol::too many ack runs, returning...");
+         return;
+      }
+      packetAcks[ackCount].count = runCount;
+#line 224
       packetAcks[ackCount].seqNum = pstream.readInt(5);
       ackCount++;
    }
@@ -460,9 +473,19 @@ void VCProtocol::receive(BYTE *data, int datalen, DWORD recvTime)
 void VCProtocol::flushNotifies()
 {
    // loop through all outstanding notifies and deal with em.
+   // stable build: oldest to newest, the newest slot included.  A send stores its notify in slot
+   // (lastSendSeq + 1) & mask and then increments lastSendSeq, so the newest packet sits in slot
+   // lastSendSeq & mask; the old loop (retail 1.000 0x66AA70 too) stopped before it, and that packet's
+   // PacketNotifyHead and its clients' keys (the EventManager's guaranteed EventLinks) were never handed
+   // back.  Every caller runs this while the connection's PacketStream is alive (UDPNet timeout and
+   // VCProtocol::receivePacket call it before onConnection; ~VCProtocol runs inside VC::disconnect /
+   // reject, before the stream is deleted), and a second call finds every slot Unused.
+#line 463
    int i = (lastSendSeq + 1) & SeqWindowMask;
+   int n;
+#line 464
 
-   while(i != (lastSendSeq & SeqWindowMask))
+   for(n = 0; n <= SeqWindowMask; n++)
    {
       if(pnotes[i].packetType != Unused)
       {

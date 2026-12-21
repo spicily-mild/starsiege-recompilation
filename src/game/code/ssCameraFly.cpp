@@ -14,6 +14,8 @@
 #include <FearPlayerPSC.h>
 #include <ssActionCoordinator.h>
 #include <simCameraFly.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 17
 
 static void projectComposed( SSFlyLinearState *s, const Point3F &input, const QuatF &orientation, float dt );
 
@@ -416,7 +418,7 @@ void SimCameraFly::readDemoRecord( StreamIO *stream )
       clampToWindow( &linear.position.x, recPosition.x, 2.0f );
       clampToWindow( &linear.position.y, recPosition.y, 2.0f );
       clampToWindow( &linear.position.z, recPosition.z, 2.0f );
-      if( acos( orientationDot( recOrientation, &angular.orientation ) ) > ( 2.0 * M_PI / 180.0 ) )
+      if( acos( m_clampUnitF( orientationDot( recOrientation, &angular.orientation ), -1.0f ) ) > ( 2.0 * M_PI / 180.0 ) )   // stable build: dot clamped to [-1, 1], a NaN resets to the record
          angular.orientation = recOrientation;
    }
 }

@@ -255,7 +255,7 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
          }
          SimConsoleEvent *cevt;
          cevt = new SimConsoleEvent;
-         strcpy(cevt->argBuffer, argv[1]);
+         cevt->setEvalText(argv[1]);   // stable build: was an unbounded strcpy into the 768-byte argBuffer (retail 0x58CE18 too)
          double dt = atof(argv[2]);
          if(dt < 0)
             dt = 0;

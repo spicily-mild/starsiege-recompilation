@@ -26,6 +26,8 @@
 #include <g_surfac.h>
 #include <FearPlayerPSC.h>
 #include <ssAngles.h>
+#include <m_domain.h>   // stable build: math-domain guards
+#line 29
 
 void deliverBlastToObjects( const Point3F *centre, const Point3F *baseDir, SimDamageEvent *ev,
                             float radius, float impulseScale, SimContainerList *candidates,
@@ -214,7 +216,16 @@ Projectile::~Projectile()
    // The destructor invokes the two deleting destructors in order.
    // Resource<TSShape> members then run their typed unlock destructors
    // before compiler-generated SimMovement base destruction.
-   delete renderImage.shape;
+   // stable build: retail 1.000 (0x448C58) deletes only renderImage.shape,
+   // which fxRenderImage::setTranslucent points at one of the two instances; the other one leaks
+   // when the translucency flipped while the projectile was alive. Free both, as SmokePuff and
+   // DropPod do; renderImage.shape is never set apart from them (the constructor's 0 and
+   // setTranslucent), so deleting it as well would be a double free.
+   if( renderImage.translucentShape != renderImage.nonTranslucentShape )
+      delete renderImage.nonTranslucentShape;
+   delete renderImage.translucentShape;
+   renderImage.shape = renderImage.translucentShape = renderImage.nonTranslucentShape = 0;
+#line 218
    delete collisionSphere;
 }
 
@@ -1802,7 +1813,7 @@ bool Projectile::processQuery( SimQuery *query )
             cameraTransform.postRotateX( -SS_PROJECTILE_CAMERA_QUARTER_TURN );
          else
          {
-            cameraTransform.postRotateX( m_asin( forward.z ) );
+            cameraTransform.postRotateX( m_asinSafe( forward.z ) );   // stable build: domain guard, no Borland math-error box (m_domain.h)
             cameraTransform.postRotateZ( m_atan( forward.x, forward.y ) - SS_PROJECTILE_CAMERA_QUARTER_TURN );
          }
          cameraTransform.p = getTransform().p;

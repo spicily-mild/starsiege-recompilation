@@ -136,6 +136,7 @@ void  LandScape::clr( float _n )
 #define fmin ls_fmin
 #define fmax ls_fmax
 #endif
+#line 129
 
 #line 130
 inline float fmin( float x, float y ) { return ( x<y? x:y ); }

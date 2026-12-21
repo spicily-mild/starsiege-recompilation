@@ -46,6 +46,11 @@ static inline Int32 clampQuantisedLast( Int32 value, Int32 limit )
 //@WRITTEN 0x00484a1c ESDestroyEvent::unpack
 void ESDestroyEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends this (to a ghost, ssVehicleModule.cpp); one from a client
+   // would run Vehicle::pullOffPart on any server vehicle it names.  Refused as SimMessageEvent is.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 49
    SimEvent::unpack( manager, ps, bstream );
    part = bstream->readInt( 7 );
    offset.x = bstream->readSignedInt( 10 ) * 0.1f;
@@ -93,6 +98,11 @@ IMPLEMENT_PERSISTENT_TAG( ESRegenEvent,   ESRegenEventType );
 //@WRITTEN 0x00484ccc ESRegenEvent::unpack
 void ESRegenEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends this (to a ghost, ssVehicleModule.cpp); one from a client
+   // would run Vehicle::detachAllPartsOf on any server vehicle it names.  Refused as SimMessageEvent is.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 96
    SimEvent::unpack( manager, ps, bstream );
    part = bstream->readInt( 7 );
 }

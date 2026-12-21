@@ -130,6 +130,9 @@ TTAG "ID"{IDTAIL}+
  * Scan identifier.
  */
 
+// stable build: the lex skeleton in scan.cpp (hand-edited, not regenerated) sets this when a token fills the
+// YYLMAX buffer, instead of returning -2 to the parser (0xC0000005 in a test); CMDConsole::evaluate tests it.
+int gCMDScanOverflow = 0;
 static const char *scanBuffer;
 static const char *fileName;
 static int scanIndex;
