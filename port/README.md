@@ -48,6 +48,9 @@ python3 -I port/build.py link     # compat objects, the asm objects, the resourc
 The result is `build/clang/out/Starsiege_1004_clang.exe` with its map. Copy it into a Starsiege 1.004 install folder
 and run it from there. Logs: `build/clang/logs/<mode>/` (one per file, and a `summary.txt`).
 
+Optional: `build.py link --asmc all` links C versions of 13 of the 24 original assembly objects (`port/asmc/`,
+`notes/ASM_TO_C.md`); off by default, and not yet tried in a client.
+
 Other commands: `build.py check [FILES...]` (`-fsyntax-only` over all modules or the given ones; FILES are paths
 relative to `src/`, any case, or a substring such as `engine/Ml/`), `build.py list`; options `--jobs N`, `--warn`.
 `pp.py FILE [clang args]` runs one module with the port's flags (e.g. `-E`).
@@ -112,6 +115,7 @@ take the Borland branches.
 | `ctor_order.py` | the static-constructor order of the linked exe against `link.order` |
 | `layout_compare.py`, `layout_asserts_gen.py` | class layouts of the Borland build against the Clang build; writes `compat/layout_asserts.cpp` |
 | `starsiege.def` | the exports of the stock exe |
+| `asmc/` | C versions of 13 of the 24 original assembly objects and their bit-for-bit test (`notes/ASM_TO_C.md`) |
 | `compat/` | the Borland runtime pieces (`borland_rtl.c`, `borland_float.c`), header stand-ins, layout asserts, tests |
 | `notes/` | why each kind of change was made |
 

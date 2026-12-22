@@ -8,6 +8,8 @@ usage (from anywhere):
   python3 -I port/build.py link               compat objects, the 24 asm objects (omf2coff), resources, then the exe
                                               OUT/out/Starsiege_1004_clang.exe and its map (needs `objs` first);
                                               details in port/notes/LINK.md
+  link --asmc MODULES|all: port/asmc's C versions in place of those original objects (comma list,
+           e.g. m_dot,m_sqrt; default none; notes/ASM_TO_C.md)
   options: --jobs N (default: CPUs), --cxx PATH, --out DIR (default: <repo>/build/clang), --asmbase DIR, --warn
            (keep warnings); the defaults of --cxx, --out and --asmbase come from the environment (see below)
 FILES are paths relative to src/ as in builds/1004/link.order (any case), or a substring that selects several
@@ -185,6 +187,50 @@ LIBS = ['-lkernel32', '-luser32', '-lgdi32', '-ladvapi32', '-lole32', '-lshell32
         '-lwinmm', '-ldsound', '-lwsock32']
 
 
+# port/asmc: the C versions of the original objects.  module: (link.order token, C file).  `--asmc` swaps them in.
+ASMC = {
+    'm_base': ('rbml.lib:m_base.asm', 'm_base.c'),
+    'm_dot': ('rbml.lib:m_dot.asm', 'm_dot.c'),
+    'm_fpuCW': ('rbml.lib:m_fpuCW.asm', 'm_fpuCW.c'),
+    'm_matf': ('rbml.lib:m_matf.asm', 'm_matf.c'),
+    'm_mdiv': ('rbml.lib:m_mdiv.asm', 'm_mdiv.c'),
+    'm_quatf': ('rbml.lib:m_quatf.asm', 'm_quatf.c'),
+    'm_sqrt': ('rbml.lib:m_sqrt.asm', 'm_sqrt.c'),
+    'm_trig': ('engine/Ml/obj/rbobj/m_trig.obj', 'm_trig.c'),
+    'types': ('engine/Core/obj/rbobj/types.obj', 'types.c'),
+    'g_timer': ('rbgfx.lib:g_timer.asm', 'g_timer.c'),
+    'g_bm': ('rbgfxio.lib:g_bm.asm', 'g_bm.c'),
+    'mipBlit': ('engine/Terrain/obj/rbobj/mipBlit.obj', 'mipBlit.c'),
+    'ts_fast': ('rbts3.lib:ts_fast.asm', 'ts_fast.c'),
+}
+ASMC_FL = ['-x', 'c', '-std=gnu99', '-fno-math-errno']
+
+
+def asmc_flags():
+    """The exe's code-generation flags without the C++-only ones."""
+    return ASMC_FL + [f for f in CODEGEN if f not in ('-frtti', '-fcheck-new', '-fno-threadsafe-statics')]
+
+
+def asmc_select(text):
+    if not text:
+        return []
+    if text == 'all':
+        return list(ASMC)
+    sel = [m for m in text.split(',') if m]
+    bad = [m for m in sel if m not in ASMC]
+    if bad:
+        sys.exit('--asmc: no C version of %s; there are: %s' % (', '.join(bad), ' '.join(ASMC)))
+    return sel
+
+
+def asm_origin(tok):
+    """The omf2coff.py argument of a link.order token: LIB.lib:member or an .obj path."""
+    if ':' in tok:
+        lib, mem = tok.split(':', 1)
+        return os.path.join(ASMBASE, '.tools', 'darkstar', lib) + ':' + os.path.splitext(mem)[0]
+    return os.path.join(ASMBASE, 'src', tok)
+
+
 def link_inputs(out):
     """builds/1004/link.order as a list of (line, kind, path): kind cpp (OUT/obj), asm (an OMF library member or a
     prebuilt OMF object, converted by omf2coff), skip (c0w32.obj, cw32mt.lib members, TASM sources)."""
@@ -260,7 +306,7 @@ def rc_compile(cxx, out, log):
     return objs, None
 
 
-def link(cxx, out, jobs):
+def link(cxx, out, jobs, asmc=()):
     log = os.path.join(out, 'logs', 'link.log')
     os.makedirs(os.path.dirname(log), exist_ok=True)
     open(log, 'w').close()
@@ -287,16 +333,32 @@ def link(cxx, out, jobs):
     adir = os.path.join(out, 'obj', 'asm')
     os.makedirs(adir, exist_ok=True)
     order, missing = [], []
+    swap = {ASMC[m][0].lower(): ASMC[m][1] for m in asmc}
+    used = set()
     for m, kind, a in link_inputs(out):
         if kind == 'cpp':
             (order if os.path.exists(a) else missing).append(a)
         elif kind == 'asm':
+            if m.lower() in swap:
+                src = swap[m.lower()]
+                used.add(m.lower())
+                os.makedirs(os.path.join(out, 'obj', 'asmc'), exist_ok=True)
+                o = os.path.join(out, 'obj', 'asmc', src + '.o')
+                p = sh([cc] + asmc_flags() + COMPAT_FILE + ['-c', os.path.join(PORT, 'asmc', src), '-o', o], log)
+                if p.returncode:
+                    return 'compile failed: %s (see %s)' % (src, log)
+                order.append(o)
+                continue
             path, mem = a
             o = os.path.join(adir, re.sub(r'[^A-Za-z0-9_.]', '_', m) + '.o')
             p = sh([sys.executable, '-I', os.path.join(PORT, 'omf2coff.py'), path + (':' + mem if mem else ''), '-o', o], log)
             if p.returncode:
                 return 'omf2coff failed on %s (see %s)' % (m, log)
             order.append(o)
+    if set(swap) - used:
+        return '--asmc: not in link.order: ' + ' '.join(sorted(set(swap) - used))
+    if asmc:
+        print('asmc: C versions linked for ' + ' '.join(asmc))
     if missing:
         return '%d objects missing (run objs first), e.g. %s' % (len(missing), missing[0])
     # 3. resources
@@ -333,6 +395,7 @@ def main():
     ap.add_argument('--out', default=DEF_OUT)
     ap.add_argument('--asmbase', default=DEF_ASMBASE)
     ap.add_argument('--warn', action='store_true')
+    ap.add_argument('--asmc', default='', help='link: C versions of these asm modules (comma list) or all')
     a = ap.parse_args()
     global ASMBASE
     ASMBASE = a.asmbase
@@ -341,7 +404,7 @@ def main():
         a.cxx = shutil.which(a.cxx) or a.cxx
     mods = modules()
     if a.cmd == 'link':
-        err = link(a.cxx, a.out, a.jobs)
+        err = link(a.cxx, a.out, a.jobs, asmc_select(a.asmc))
         if err:
             print('link: ' + err)
             return 1
