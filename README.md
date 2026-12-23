@@ -31,7 +31,7 @@ old exe.
 | Branch | What it is | For whom |
 |---|---|---|
 | [main](https://github.com/spicily-mild/starsiege-recompilation/tree/main) | Starsiege 1.004 built with Clang, meant to behave as 1.004 does. No game bug is repaired on purpose. | you want the plain 1.004 game from a modern compiler, or a base for your own work |
-| [stable](https://github.com/spicily-mild/starsiege-recompilation/tree/stable) | `main` plus repairs of crashes, freezes, leaks and bad network packets. No gameplay change. | you want to play or run a server with the Clang build |
+| [stable](https://github.com/spicily-mild/starsiege-recompilation/tree/stable) | `main` with the bugs of 1.004 repaired: crashes, freezes, bad network packets, and ordinary bugs such as bans that do not hold. No new features. | you want to play or run a server with the Clang build |
 | [d3d5](https://github.com/spicily-mild/starsiege-recompilation/tree/d3d5) | The original 1.004 game with one thing added: Direct3D 5 drawing. Built with Borland C++, nothing of the Clang work in it. | you have the SSPDEV 26-29 community install and want Direct3D |
 
 ## Build it
