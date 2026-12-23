@@ -30,6 +30,15 @@ float g_end   = 0;
 bool g_oglDisableLightUpdates = false;
 bool g_prefOGLOverrideLights  = false;
 
+// stable build: $pref::waitForVSync (Options "Sync with monitor refresh") was read only by Glide. The OpenGL surface now
+// passes it to wglSwapIntervalEXT. The function is looked up once per context; a driver without the extension gets no call.
+// $pref::OpenGL::applyVSync false = stock 1.004: no swap interval call at all, the driver's own setting decides.
+bool g_prefOGLApplyVSync = true;
+typedef BOOL (WINAPI *OGLSwapIntervalFn)(int);
+static OGLSwapIntervalFn s_oglSwapInterval    = NULL;
+static int               s_oglSwapIntervalSet = -1;     // last interval given to this context, -1 = none yet
+#line 32
+
 namespace OpenGL {
 
 Surface* g_surfaceActive = NULL;
@@ -239,6 +248,10 @@ Surface::create(HWND        io_clientWnd,
       return NULL;
    }
    pRetSurf->m_glrcMadeCurrent = true;
+   // stable build: the extension belongs to this context; the interval is set again at the next flip
+   s_oglSwapInterval    = (OGLSwapIntervalFn) wglGetProcAddress("wglSwapIntervalEXT");
+   s_oglSwapIntervalSet = -1;
+#line 236
 
    // Retreive the strings associated with this driver, they are useful
    //  for debugging and such...
@@ -496,6 +509,18 @@ Surface::flip()
 
    // Swap buffers
    glFinish();
+   if (::g_prefOGLApplyVSync) {   // stable build: only when the option has changed, so no per-frame driver call
+      int want = GFXPrefs.waitForVSync ? 1 : 0;
+      if (s_oglSwapInterval != NULL && want != s_oglSwapIntervalSet) {
+         s_oglSwapIntervalSet = want;
+         (*s_oglSwapInterval)(want);
+      }
+   }
+   else if (s_oglSwapInterval != NULL && s_oglSwapIntervalSet > 0) {   // switched off while we had sync on: undo our call once
+      (*s_oglSwapInterval)(0);
+      s_oglSwapIntervalSet = -1;
+   }
+#line 493
    BOOL sbSuccess = SwapBuffers(m_hDC);
 
    if (sbSuccess == FALSE) {
@@ -522,7 +547,7 @@ Surface::_setPalette(GFXPalette* lpPalette,
                      Int32       /*in_count*/,
                      Bool        /*in_rsvPal*/)
 {
-   pPalette = lpPalette;
+   if (lpPalette != NULL) pPalette = lpPalette; else return TRUE;   // stable build: NULL = "select your palette again" (GWCanvas::onQueryNewPalette, window active again): keep it, as g_cds/g_ddraw/glidesfc do; 1.004 stored the NULL and the next DrawRect_f crashed
 
    m_pTextureCache->setPalette(lpPalette);
    m_pTextureCache->setGamma(gamma);
@@ -597,7 +622,9 @@ Surface::choosePixelFormat(int&                   out_rPixelFormat,
 {
    // What we want to do here is determine the pixel format that we'll be using
    //
-   // This is the desired PFD, 16-bit w/ backbuffer, and 16 bit depth buffer...
+   // This is the desired PFD: 24-bit colour w/ backbuffer and a 24-bit depth buffer (stable build: was 16, which cuts
+   // distant buildings off on drivers that grant exactly what is asked: AMD, Mesa).
+#line 589
    //
    PIXELFORMATDESCRIPTOR pfd = {  
       sizeof(PIXELFORMATDESCRIPTOR),   //  size of this pfd  
@@ -613,7 +640,7 @@ Surface::choosePixelFormat(int&                   out_rPixelFormat,
 
       0,                               // no accumulation buffer 
       0, 0, 0, 0,                      // accum bits ignored 
-      16,                              // 16-bit z-buffer	 
+      24,                              // 24-bit z-buffer (1.004: 16)
       0,                               // no stencil buffer 
       0,                               // no auxiliary buffer 
       PFD_MAIN_PLANE,                  // main layer 

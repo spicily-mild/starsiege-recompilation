@@ -2498,7 +2498,7 @@ const char *DatPlugin::consoleCallback( CMDConsole *con, int id, int argc, const
          rec->outputRate = (float) atof( argv[ 2 ] );
          rec->baseCapacity = (float) atof( argv[ 3 ] );
          if( argc == 5 )
-            rec->meltdownDamage = (float) atoi( argv[ 4 ] );
+            rec->meltdownDamage = (float) atof( argv[ 4 ] );   // stable build: was atoi, which cut datReactor.cs's 382.5 to 382
          else
             rec->meltdownDamage = 250.0f;
          m_curReactor = (UInt8 *) rec;

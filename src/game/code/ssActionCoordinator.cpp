@@ -84,7 +84,7 @@ ActionCoordinator *findHudObject( SimManager *manager )
 
 
 // Members first (the fade's startTime, the Vector with block size 5, the Resource), then the
-// body's stores in order.  The fade's mode and duration are not written.
+// body's stores in order.  1.004 leaves the fade's mode and duration unwritten.
 //@WRITTEN 0x0045a518 ActionCoordinator::ActionCoordinator
 ActionCoordinator::ActionCoordinator()
 {
@@ -96,6 +96,12 @@ ActionCoordinator::ActionCoordinator()
    lagSource        = 0;
    fade.color       = ColorF( 0.0f, 0.0f, 0.0f );
    chatPenaltyStart = 0;
+   // stable build: refreshCanvasGeometry reads the fade at every camera query, also before the first play screen writes
+   // it; a left-over value but 0 and 1 blackened the screen and held it.
+   fade.mode        = 0;            // no fade
+   fade.duration    = 0.0f;
+   orbitActionMapActive = 0;       // the orbit camera's label reads it, which in a recording can be before any action map is loaded
+#line 99
 }
 
 //@WRITTEN 0x0045a5a0 ActionCoordinator::onAdd
@@ -503,9 +509,14 @@ bool ActionCoordinator::dispatchGameUiCommand( const SimEvent *event )
       }
 
       //------------------------------------------------------------------ COLLISION_DETAIL 500218
+      // stable build: the key works without the console enabled.  1.003 tests consoleEnabled, which is false
+      // unless the console GUI turned it on, so the binding did nothing.  memstar (ExeFixes.cpp:539-545) sets
+      // the flag itself to 1 (data byte 1.003 0x736df0 and the constructor's store, 1.004 0x45ba27); only this
+      // key is released here, the fly/easy/orbit camera keys keep their console test.
+#line 506
       case IDACTION_COLLISION_DETAIL:
-         if( consoleEnabled )
-            Console->evaluate( "collisionDetail();", false, 0, 0 );
+         Console->evaluate( "collisionDetail();", false, 0, 0 );
+#line 509
          break;
 
       //------------------------------------------------------------------ DROP_IN_GAME 500219
@@ -689,9 +700,11 @@ bool ActionCoordinator::dispatchGameUiCommand( const SimEvent *event )
 }
 
 // Three keyboard makes bound into gameActions.sae: Esc to IDACTION_EXIT_SIM, and Ctrl-E / Ctrl-F
-// to the easy / fly cameras.  The second and third bindings are unconditional: the guard tests the
-// address of isConsoleEnabled, never zero, not its value (the call parentheses are missing in the
-// original source), and is written the same way here.
+// to the easy / fly cameras.  Stable build: the second and third only with the console enabled.  The
+// original tests the address of isConsoleEnabled (the call parentheses are missing), never zero, so it
+// replaced whatever the player's key map had put on Ctrl-E / Ctrl-F in this map, while the two camera
+// actions themselves do nothing without the console (onAction).
+#line 695
 //@WRITTEN 0x0045b930 ActionCoordinator::mapDefaultBindings
 void ActionCoordinator::mapDefaultBindings()
 {
@@ -713,7 +726,7 @@ void ActionCoordinator::mapDefaultBindings()
    act.scale    = 0.0f;
    actionMap->mapEvent( &input, &act, BitSet32( SimActionFlagNone ) );
 
-   if( isConsoleEnabled )
+   if( isConsoleEnabled() )
    {
       input.modifier = SI_CTRL;
       input.objInst  = 0x12;
@@ -941,8 +954,13 @@ void CameraLockFocusEvent::pack( SimManager *, Net::PacketStream *, BitStream *b
 
 // ActionCoordinator, { 0, 0x275, 0 } -- not read.
 //@WRITTEN 0x0045c208 CameraLockFocusEvent::unpack
-void CameraLockFocusEvent::unpack( SimManager *, Net::PacketStream *, BitStream *bstream )
+void CameraLockFocusEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
+   // stable build: only a server sends CameraLockFocusEvent (the lock-focus console command, to each rep); a stock client's copy of the
+   // command addresses ids it holds no stream to.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 940
    lock = bstream->readFlag();
    address.set( 0x275 );
 }

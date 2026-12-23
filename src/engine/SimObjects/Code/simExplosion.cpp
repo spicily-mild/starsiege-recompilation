@@ -137,7 +137,7 @@ bool SimExplosion::onAdd()
 	if (explosionID!=-1 || index!=-1)
 		if (finishAddToManager() == false)
          return false;
-
+   if (info == NULL) return false;   // stable build: neither id nor index
    if (info->spin)
       image.setAxisSpin(g_expRand.getFloat(float(M_2PI)));  // rotate randomly
 

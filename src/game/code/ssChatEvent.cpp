@@ -161,6 +161,16 @@ void ChatEvent::unpack( SimManager *manager, Net::PacketStream *packet, BitStrea
       origin.z = bits->readSignedFloat( SS_CHAT_ORIGIN_COMPONENT_BITS )
                * ssChatOriginWorldUnitsPerWireUnit;
    }
+
+   // stable build: on the server the sender is the stream the event came in on.  A client's manager id is its
+   // stream's id on the server (ssBuildConnectPacket allocates the stream id and sends it; the client takes it as
+   // its manager id through SimGroupObjectIdEvent), and a stock client sends manager->getId(), so for every stock
+   // client this changes nothing; a sender that does not match is set to the stream (not dropped), which also covers
+   // a stream id past the 10 wire bits.  $Server::chatTrueSender (default true); false = stock (the wire's sender).
+   if( packet && manager && manager->isServer() && senderId != packet->getId() &&
+       Console->getBoolVariable( "$Server::chatTrueSender", true ) )
+      senderId = packet->getId();
+#line 164
 }
 
 //@WRITTEN 0x0055a510 ChannelEvent::ChannelEvent
@@ -449,18 +459,18 @@ void ChatDispatcher::splitLongChatMessage( Int32 recipient, Int32 senderId,
    pendingEvents.clear();
 
    ChatEvent *event;
-   while( text != 0 && strlen( text ) > SS_CHAT_TEXT_CHUNK_CAPACITY )
+   while( text != 0 && strlen( text ) > SS_CHAT_TEXT_CHUNK_CAPACITY - 1 )   // stable build: 511; a piece of 512 has no length in the 9 bits of ChatEvent::pack
    {
       event = new ChatEvent;
-      const char *split = text + SS_CHAT_TEXT_CHUNK_CAPACITY;
+      const char *split = text + SS_CHAT_TEXT_CHUNK_CAPACITY - 1;
       while( split > text && *split != ' ' )
          split--;
 
       if( split == text )
       {
-         strncpy( event->text, text, SS_CHAT_TEXT_CHUNK_CAPACITY );
-         event->text[ SS_CHAT_TEXT_CHUNK_CAPACITY ] = 0;
-         text += SS_CHAT_TEXT_CHUNK_CAPACITY;
+         strncpy( event->text, text, SS_CHAT_TEXT_CHUNK_CAPACITY - 1 );
+         event->text[ SS_CHAT_TEXT_CHUNK_CAPACITY - 1 ] = 0;
+         text += SS_CHAT_TEXT_CHUNK_CAPACITY - 1;
       }
       else
       {
@@ -588,7 +598,7 @@ void ChatScheduler::playChatVoice( ChatChannel *channel )
       // longer than routeMessage allows is dropped, the text kept.
       if( isIgnored( event->senderId ) )
       {
-         Console->printf( avar( "SYSTEM: ignoring chat from %d", event->senderId ) );
+         Console->printf( "%s", avar( "SYSTEM: ignoring chat from %d", event->senderId ) );
          delete event;
          continue;
       }

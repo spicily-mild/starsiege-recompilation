@@ -698,12 +698,12 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
                   char buf[256] = "-->bindAction ";
                   for (int i=0; i<_argc; i++)
                   {
-                     strcat(buf, _argv[i]);
-                     strcat(buf, " ");
+                     strncat(buf, _argv[i], sizeof(buf) - 2 - strlen(buf));   // stable build: bounded
+                     strcat(buf, " "); if (strlen(buf) > sizeof(buf) - 3) break;
                   }
 
                   console->printf( "bindAction event TO action - error: malformed 'TO section'." );
-                  console->printf( buf );
+                  console->printf( "%s", buf );
                   return 0;
                }
             }
@@ -712,12 +712,12 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
                char buf[256] = "-->bindAction ";
                for (int i=0; i<_argc; i++)
                {
-                  strcat(buf, _argv[i]);
-                  strcat(buf, " ");
+                  strncat(buf, _argv[i], sizeof(buf) - 2 - strlen(buf));   // stable build: bounded
+                  strcat(buf, " "); if (strlen(buf) > sizeof(buf) - 3) break;
                }
 
                console->printf( "bindAction event TO action - error: malformed 'Device section'." );
-               console->printf( buf );
+               console->printf( "%s", buf );
                return 0;
             }
          }
@@ -737,7 +737,7 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
       {
          if (argc == 2)
          {
-            strcpy(mapName, argv[1]);
+            strncpy(mapName, argv[1], 240); mapName[240] = 0;   // stable build: bounded
             addExtension(mapName, ".sae");
             ResourceManager *rm = SimResource::get( manager );
             ResourceObject *obj = rm->find( mapName );
@@ -755,7 +755,7 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
       {
          if (argc == 2)
          {
-            strcpy(mapName, argv[1]);
+            strncpy(mapName, argv[1], 240); mapName[240] = 0;   // stable build: bounded
             addExtension(mapName, ".sae");
             ResourceManager *rm = SimResource::get( manager );
             ResourceObject *obj = rm->find( mapName );
@@ -777,7 +777,7 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
             FileWStream s;
             char file[256];
             char name[256];
-            strcpy(file, argv[1]);
+            strncpy(file, argv[1], 240); file[240] = 0;   // stable build: bounded
             addExtension(file, ".cs");
             Resource<SimActionMap> hTemp;
             for (int i=2; i<argc; i++)
@@ -785,11 +785,11 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
                if (s.getStatus() == STRM_CLOSED)
                   if ( !s.open(file) )
                   {
-                     console->printf(avar("Error creating file '%s'", file));
+                     console->printf("%s", avar("Error creating file '%s'", file));
                      return (0);   
                   }
 
-               strcpy(name, argv[i]);
+               strncpy(name, argv[i], 240); name[240] = 0;
                addExtension(name, ".sae");
                hTemp = SimResource::get( manager )->load( name );
                if ((bool)hTemp)
@@ -799,7 +799,7 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
                   writeActionMap(s, hTemp);
                }
                else
-                  console->printf(avar("Unknown map '%s'", name));
+                  console->printf("%s", avar("Unknown map '%s'", name));
             }   
          }
          else
@@ -815,7 +815,7 @@ const char *SimInputPlugin::consoleCallback(CMDConsole *, int id,int argc,const 
             BYTE key = getPairType( KeyNames, argv[1] );
             if (key == 0xff)
             {
-               console->printf( avar( "defineKey: unknown key '%s'", argv[1] ) );
+               console->printf( "%s", avar( "defineKey: unknown key '%s'", argv[1] ) );
                return "False";
             }
             DIKCodeList[key].lower = getKeyCode( argv[2] );
@@ -1202,7 +1202,7 @@ bool SimInputPlugin::writeActionMap(StreamIO &s, SimActionMap *actionMap)
    SimActionMap::Map::iterator i = actionMap->map.begin();
    for (; i != actionMap->map.end(); i++)
    {
-      char buffer[1024];
+      static char buffer[65536 + 2560];   // stable build: the whole command, avar() stops at 1023
 
       if(i->action.consoleCommand)
          strcpy(buffer, "bindCommand(");
@@ -1254,9 +1254,9 @@ bool SimInputPlugin::writeActionMap(StreamIO &s, SimActionMap *actionMap)
       strcat(buffer, "TO, ");
       if(i->action.consoleCommand)
       {
-         char tbuf[1024];
-         expandEscape(tbuf, i->action.consoleCommand);
-         strcat(buffer, avar("\"%s\"", tbuf));
+         static char tbuf[65536];   // stable build: was 1024, a letter may take 4 places
+         tbuf[0] = 0; if (strlen(i->action.consoleCommand) < 16000) expandEscape(tbuf, i->action.consoleCommand);
+         strcat(buffer, "\""); strcat(buffer, tbuf); strcat(buffer, "\"");
       }
       else
       {      

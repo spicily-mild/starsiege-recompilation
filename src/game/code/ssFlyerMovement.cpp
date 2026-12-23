@@ -1896,6 +1896,32 @@ void SSFlNavigation::advanceToNextTargetInSet()
 // Puts the navigation state into held and the phase to re-plan. The command arm for hold is its only
 // caller. It first drops the same three references setTarget opens with, in the same order (object,
 // mover, set).
+// stable build: the Flyer has ONE delete-notify link per object, shared by the three nav
+// slots, trackedTarget, the AI task's target and the nav marker (Vehicle::releaseNotifyRef). 1.004 cleared it
+// whenever one nav slot let go, so another slot (setTarget on a vehicle puts it in refObject AND refMover) or
+// trackedTarget / the task kept a pointer that was never cleared when the object was deleted.
+static void flNavReleaseRef( SimObject *owner, SimObject *cur, Int32 slot )
+{
+   static_cast<Flyer *>( owner )->releaseNotifyRef( cur, slot );
+}
+
+// Vehicle::notifyRefHeldElsewhere's Flyer half: does a nav slot other than exceptSlot point at obj.
+bool ssFlyerNavHoldsRef( Vehicle *vehicle, SimObject *obj, Int32 exceptSlot )
+{
+   Flyer *flyer = dynamic_cast<Flyer *>( vehicle );
+   if( flyer == 0 )
+      return false;
+   const SSFlNavigation &nav = flyer->nav;
+   if( exceptSlot != Vehicle::NotifyRefFlyerObject && nav.refObject != 0 && nav.refObject == obj )
+      return true;
+   if( exceptSlot != Vehicle::NotifyRefFlyerMover && nav.refMover != 0 && (SimObject *) nav.refMover == obj )
+      return true;
+   if( exceptSlot != Vehicle::NotifyRefFlyerSet && nav.refSet != 0 && (SimObject *) nav.refSet == obj )
+      return true;
+   return false;
+}
+
+#line 1894
 //@WRITTEN 0x004412c8 SSFlNavigation::hold
 void SSFlNavigation::hold()
 {
@@ -1920,7 +1946,7 @@ void SSFlNavigation::setRefMover( SimMovement *mover )
    if( cur == mover )
       return;
    if( cur != 0 )
-      owner->clearNotify( cur );
+      flNavReleaseRef( owner, cur, Vehicle::NotifyRefFlyerMover );   // stable build: was owner->clearNotify( cur )
    if( mover != 0 )
       owner->deleteNotify( mover );
    refMover = mover;
@@ -1933,7 +1959,7 @@ void SSFlNavigation::setRefSet( SimSet *set )
    if( cur == set )
       return;
    if( cur != 0 )
-      owner->clearNotify( cur );
+      flNavReleaseRef( owner, cur, Vehicle::NotifyRefFlyerSet );   // stable build: was owner->clearNotify( cur )
    if( set != 0 )
       owner->deleteNotify( set );
    refSet = set;
@@ -1949,7 +1975,7 @@ void SSFlNavigation::setRefObject( SimObject *object )
    if( cur == object )
       return;
    if( cur != 0 )
-      owner->clearNotify( cur );
+      flNavReleaseRef( owner, cur, Vehicle::NotifyRefFlyerObject );   // stable build: was owner->clearNotify( cur )
    if( object != 0 )
       owner->deleteNotify( object );
    refObject = object;
@@ -1967,6 +1993,12 @@ void SSFlNavigation::clearMatchingNotifiedRef( SimObject *object )
       state = 1;
       phase = NavPhaseReplan;
       refObject = 0;
+      // stable build: setTarget on a vehicle stores it in refObject AND refMover; 1.004
+      // returned here with refMover still on the freed object, and updateGroundNavigationState read its
+      // lVelocity and transform every tick after (state 1 still calls it). Same raw clear as this arm's own.
+      if( (SimObject *) refMover == object )
+         refMover = 0;
+#line 1965
       return;
    }
 

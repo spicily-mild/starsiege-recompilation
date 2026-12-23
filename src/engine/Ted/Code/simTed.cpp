@@ -3310,10 +3310,18 @@ bool SimTed::save( const char * fileName )
       sprintf(selName, "%s.sel", getGridFile()->getFileName());
       namedSelections.save( selName );
       
+      // stable build: a console line instead of a MessageBox, which can sit
+      //  behind a fullscreen game; and the changes stay marked as unsaved
+#line 3313
       if( !success )
-	      MessageBox( NULL, "Failed to save changes.  File write protected?", "Warning!", MB_OK );
+         Console->printf( "Ted::save: failed to save the terrain to '%s' (file write protected or disk full?); the old file is kept",
+            fileName ? fileName : "" );
+#line 3315
    }
-   dataChanged = false;
+   // stable build: cleared only when the terrain was written (or there is none)
+   if( success || !terrain )
+      dataChanged = false;
+#line 3317
    return( success );
 }
 
@@ -3616,6 +3624,10 @@ void SimTed::relight( bool hires )
 		SimActionEvent *ev = new SimActionEvent;
 		ev->action = hires ? MoveDown : MoveUp;
 		manager->postCurrentEvent( terrain, ev );
+      // stable build: the light map is part of the saved terrain; mark it
+      //  changed so ME::Save (1.004 writes only a changed terrain) keeps it
+      dataChanged = true;
+#line 3619
 	}
 }	
 
@@ -3849,6 +3861,11 @@ void SimTed::undo()
    processUndo( *selection, true );
    
    delete selection;
+
+   // stable build: heights, materials and pins changed; ME::Save must
+   //  write the terrain (1.004 skips an unchanged one)
+   dataChanged = true;
+#line 3852
    
    // put into the redo stack
    redoStack.push( redoSel );
@@ -3888,6 +3905,10 @@ void SimTed::redo()
    processUndo( *selection, false );
       
    delete selection;
+
+   // stable build: as undo(), the terrain changed
+   dataChanged = true;
+#line 3891
    
    // add to the undo stack
    undoStack.push( undoSel );

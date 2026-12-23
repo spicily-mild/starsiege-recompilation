@@ -4,6 +4,8 @@
 #include <ssSensorQueries.h>
 #include <ssRunTimer.h>
 #include <ssCampaignSquadState.h>
+#include <ssDynamicDataCollections.h>   // stable build
+#line 7
 #include <ssVehicleSelectIo.h>
 #include <ssConnectRequest.h>
 #include <ssVehicleClass.h>
@@ -313,23 +315,35 @@ bool CampaignState::writeSavedGame( StreamIO *stream ) const
    return stream->getStatus() == STRM_OK;
 }
 
+// stable build: one text of a saved game: its length, then the text with its end mark.  A length that is negative or
+// larger than the buffer refuses the file (it was read onto the stack untested).  `buf` holds `size` + 1 bytes.
+static bool readSavedText( StreamIO *stream, char *buf, Int32 size, Int32 *length )
+{
+   *length = 0;
+   if( !stream->read( length ) || *length < 0 || *length > size ) return false;
+   if( *length && !stream->read( *length, buf ) ) return false;
+   buf[ *length ] = 0;
+   return true;
+}
+
+#line 316
 //@WRITTEN 0x00556a7c CampaignState::readSavedGame
 bool CampaignState::readSavedGame( StreamIO *stream )
 {
    clear();
    stream->read( &recordId );
    Int32 length;
-   char buf[2048];
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); name = stringTable.insert( buf, true ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); headMedia = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); race = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); personality = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); bioRichText = stringTable.insert( buf, false ); }
+   char buf[2048 + 1];
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) name = stringTable.insert( buf, true );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) headMedia = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) race = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) personality = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) bioRichText = stringTable.insert( buf, false );
    stream->read( &combatDrops );
    stream->read( &kills );
    stream->read( &active );
@@ -345,32 +359,32 @@ bool CampaignState::readSavedGame( StreamIO *stream )
    stream->read( &aiFactors[9] );
    stream->read( &generic );
    stream->read( &isGenericReservoir );
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); birthDate = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); age = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); planetOfBirth = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); assessment = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); occupation = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); affiliation = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); primaryRedactorConcern = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length ) { stream->read( length, buf ); callsign = stringTable.insert( buf, true ); }
-   bool hasSound;
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) birthDate = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) age = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) planetOfBirth = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) assessment = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) occupation = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) affiliation = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) primaryRedactorConcern = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) callsign = stringTable.insert( buf, true );
+   bool hasSound = false;
    stream->read( &hasSound );
    if( hasSound )
    {
-      stream->read( &length );
-      if( length ) { stream->read( length, buf ); soundVolName = stringTable.insert( buf, false ); }
+      if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+      if( length ) soundVolName = stringTable.insert( buf, false );
       for( Int32 i = 0; i < 0x2d; ++i )
       {
-         stream->read( &length );
-         if( length ) { stream->read( length, buf ); quickChat[i] = stringTable.insert( buf, false ); }
+         if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+         if( length ) quickChat[i] = stringTable.insert( buf, false );
       }
    }
    return stream->getStatus() == STRM_OK;
@@ -685,33 +699,29 @@ bool SSCampaignData::readSavedGameHeader( StreamIO *stream )
 {
    resetSavedGameFields();
    Int32 length;
-   char buf[1024];
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); campaignDirectory = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); name = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); scanX = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); encyclopedia = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); curMission = stringTable.insert( buf, false ); }
+   char buf[0x400 + 1];
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) campaignDirectory = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) name = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) scanX = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) encyclopedia = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) curMission = stringTable.insert( buf, false );
+#line 704
    stream->read( &scrambleNextMission );
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); cinematicRec = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); cinematicSmk = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); campaignEndSmk = stringTable.insert( buf, false ); }
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) cinematicRec = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) cinematicSmk = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) campaignEndSmk = stringTable.insert( buf, false );
+#line 714
    stream->read( &usePlanetInv );
+   length = 0;
+#line 715
    stream->read( &length );
    if( length != SS_CAMPAIGN_PLANET_COUNT ) return false;
    for( Int32 i = 0; i < SS_CAMPAIGN_PLANET_COUNT; ++i )
@@ -719,12 +729,11 @@ bool SSCampaignData::readSavedGameHeader( StreamIO *stream )
    stream->read( &curDate );
    stream->read( &unidentifiedTailWord );
    stream->read( &techLevel );
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); playerTeam = stringTable.insert( buf, false ); }
-   stream->read( &length );
-   if( length > 0x400 ) return false;
-   if( length ) { stream->read( length, buf ); playerRace = stringTable.insert( buf, false ); }
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) playerTeam = stringTable.insert( buf, false );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &length ) ) return false;
+   if( length ) playerRace = stringTable.insert( buf, false );
+#line 728
    return stream->getStatus() == STRM_OK;
 }
 
@@ -757,6 +766,9 @@ bool SSCampaignRoster::loadCampaignScript( const char *campaignDirectory,
                                            const char *logoPath, bool training )
 {
    clear();
+   if( this == &gCampaignRoster )
+      gSsCampaignNewsStale = true;         // stable build
+#line 760
    char pathBuffer[ SS_CAMPAIGN_PATH_BUFFER_CAPACITY ];
    if( training )
       sprintf( pathBuffer, SS_TRAINING_CAMPAIGN_SCRIPT_PATH );
@@ -931,6 +943,9 @@ bool SSCampaignRoster::saveGame( const char *name )
 bool SSCampaignRoster::loadSavedGame( const char *name )
 {
    clear();
+   if( this == &gCampaignRoster )          // stable build; not the preview of the load screen
+      gSsCampaignNewsStale = true;
+#line 934
    FileRStream file;
    char path[1024];
    sprintf( path, "%s\\%s", SS_CAMPAIGN_SAVE_DIRECTORY, name );
@@ -1080,7 +1095,7 @@ bool SSCampaignRoster::writeSavedGame( StreamIO *stream ) const
 bool SSCampaignRoster::readSavedGame( StreamIO *stream )
 {
    Int32 i;
-   Int32 version;
+   Int32 version = 0;
    stream->read( 4, &version );
    if( ssCampaignSaveVersion != version )
    {
@@ -1089,7 +1104,7 @@ bool SSCampaignRoster::readSavedGame( StreamIO *stream )
    }
    if( !player.readSavedGame( stream ) ) return false;
 
-   Int32 count;
+   Int32 count = 0;
    stream->read( 4, &count );
    for( i = 0; i < count; ++i )
    {
@@ -1109,62 +1124,66 @@ bool SSCampaignRoster::readSavedGame( StreamIO *stream )
    campaignOwnedByRegistry = 0;
    if( !stashVehicleQuota.readSavedGamePayload( stream ) ) return false;
 
-   char buf[ SS_CAMPAIGN_SAVE_STRING_BUFFER_BYTES ];
-   stream->read( 4, &count );
+   char buf[ SS_CAMPAIGN_SAVE_STRING_BUFFER_BYTES + 1 ];
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &count ) ) return false;
    if( count )
    {
-      stream->read( count, buf );
+#line 1117
       squadLogoPath = stringTable.insert( buf, false );
    }
-   stream->read( 4, &count );
+   if( !readSavedText( stream, buf, sizeof( buf ) - 1, &count ) ) return false;
    if( count )
    {
-      stream->read( count, buf );
+#line 1123
       squadName = stringTable.insert( buf, true );
    }
    for( i = 0; i < SS_CAMPAIGN_SQUAD_SLOT_COUNT; ++i )
    {
+      vehicles[i].length = 0;
+#line 1127
       stream->read( &vehicles[i].length );
+      if( vehicles[i].length < 0 || vehicles[i].length > 0x100000 )   // stable build: a vehicle is a few hundred bytes
+      {
+         vehicles[i].length = 0;
+         return false;
+      }
+#line 1128
       if( vehicles[i].length )
       {
          vehicles[i].data = new UInt8[ vehicles[i].length ];
-         stream->read( vehicles[i].length, vehicles[i].data );
+         if( !stream->read( vehicles[i].length, vehicles[i].data ) ) return false;
       }
    }
    for( i = 1; i <= SS_CAMPAIGN_SQUAD_SLOT_COUNT - 1; ++i )
    {
-      Int32 recordIndex;
+      Int32 recordIndex = -1;
       stream->read( 4, &recordIndex );
       if( recordIndex >= 0 && records.size() > recordIndex )
          pilots[i] = records[ recordIndex ];
    }
 
-   Int32 nameCount;
+   Int32 nameCount = 0;
    stream->read( 4, &nameCount );
    for( i = 0; i < nameCount; ++i )
    {
       SSCampaignStringPair pair;
-      stream->read( 4, &count );
-      if( count > SS_CAMPAIGN_SAVE_STRING_BUFFER_BYTES ) return false;
-      if( count ) { stream->read( count, buf ); pair.first = stringTable.insert( buf, false ); }
+      if( !readSavedText( stream, buf, sizeof( buf ) - 1, &count ) ) return false;
+      if( count ) pair.first = stringTable.insert( buf, false );
+#line 1150
       else pair.first = stringTable.insert( "", false );
-      stream->read( 4, &count );
-      if( count > SS_CAMPAIGN_SAVE_STRING_BUFFER_BYTES ) return false;
-      if( count ) { stream->read( count, buf ); pair.second = stringTable.insert( buf, false ); }
+      if( !readSavedText( stream, buf, sizeof( buf ) - 1, &count ) ) return false;
+      if( count ) pair.second = stringTable.insert( buf, false );
+#line 1154
       else pair.second = stringTable.insert( "", false );
       savedGameNames.push_back( pair );
    }
-   stream->read( 4, &count );
-   stringEntries.setSize( count );
-   for( i = 0; i < stringEntries.size(); ++i )
+   Int32 entryCount = 0;
+   stream->read( 4, &entryCount );
+   for( i = 0; i < entryCount; ++i )      // stable build: grows as texts are read, was setSize( count )
    {
-      stream->read( 4, &count );
-      if( count > SS_CAMPAIGN_SAVE_STRING_BUFFER_BYTES ) return false;
-      if( count )
-      {
-         stream->read( count, buf );
-         stringEntries[i] = stringTable.insert( buf, false );
-      }
+      if( !readSavedText( stream, buf, sizeof( buf ) - 1, &count ) ) return false;
+      stringEntries.push_back( count ? stringTable.insert( buf, false ) : 0 );
+#line 1168
    }
    return stream->getStatus() == STRM_OK;
 }

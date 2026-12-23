@@ -18,7 +18,7 @@ extern void CMD_reset();
 extern int gCMDScanOverflow;
 #line 18
 
-static char scratchBuffer[1024];
+static char scratchBuffer[16384];   // stable build: was 1024 with no bound in strcat()
 // stable build: two chunkers so the in-memory log can be bounded ($Console::logBufferLimit, see trimConsoleLog)
 static DataChunker consoleLogChunkers[2];
 static int consoleLogChunkerCur = 0;
@@ -276,7 +276,7 @@ static const char *c_strcat(CMDConsole *, int, int argc, const char **argv)
 {
    scratchBuffer[0] = 0;
    for(int i = 1; i < argc; i++)
-      strcat(scratchBuffer, argv[i]);
+      strncat(scratchBuffer, argv[i], sizeof(scratchBuffer) - 1 - strlen(scratchBuffer));   // stable build: bounded
 
    return scratchBuffer;
 }
@@ -297,7 +297,7 @@ static const char *c_exec(CMDConsole *, int, int argc, const char **argv)
       return "False";
    }
    char scriptFileName[512];
-   strcpy(scriptFileName, argv[1]);
+   if(strlen(argv[1]) > 500) return "False"; strcpy(scriptFileName, argv[1]);   // stable build: bounded
    if(!strstr(scriptFileName, ".cs") && 
       !strstr(scriptFileName, ".mis") &&
       !strstr(scriptFileName, ".dsc") &&
@@ -573,7 +573,7 @@ static void trimConsoleLog()
 void CMDConsole::dbprint(int, const char* fmt, va_list argptr)
 {
 	char buffer[1024];
-   vsprintf(buffer, fmt, argptr);
+   vsnprintf(buffer, sizeof(buffer) - 1, fmt, argptr); buffer[sizeof(buffer) - 1] = 0;   // stable build: bounded
 
    Vector<CMDConsumer *>::iterator i;
    for(i = consumerList.begin(); i != consumerList.end(); i++)
@@ -764,10 +764,10 @@ const char *CMDConsole::evaluate(const char* string, bool echo, const char *file
 //------------------------------------------------------------------------------
 const char *CMDConsole::evaluatef(const char* string, ...)
 {
-   char buffer[512];
+   char buffer[4096];   // stable build: was 512 with no bound
    va_list args;
    va_start(args, string);
-   vsprintf(buffer, string, args);
+   vsnprintf(buffer, sizeof(buffer) - 1, string, args); buffer[sizeof(buffer) - 1] = 0;
    return( evaluate(buffer, false, 0) );
 }   
 
@@ -780,7 +780,7 @@ const char *CMDConsole::executef(int argc, ...)
    va_start(args, argc);
    for(int i = 0; i < argc; i++)
       argv[i] = va_arg(args, const char *);
-   va_end(args);
+   va_end(args); for(int j = argc; j < argc + 32 && j < 128; j++) argv[j] = "";   // stable build: as FuncCallExprNode::eval
    return execute(argc, argv);
 }   
 

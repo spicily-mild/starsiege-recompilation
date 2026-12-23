@@ -20,6 +20,8 @@ template <class T> inline T &SS_TEMP_REF(const T &t) { return const_cast<T &>(t)
 #include "gwDeviceManager.h"
 #include "g_surfac.h"
 #include "g_bitmap.h"
+#include <stdio.h>
+#line 15
 
 //----------------------------------------------------------------------------
 
@@ -161,6 +163,72 @@ const char *GWCanvas::getDeviceName(int id)
    return deviceManager.getDeviceName(id);
 }  
  
+extern void gwDisplayLogLine(const char *line);   // gfxPlugin.cpp: the Window layer has no console
+
+// stable build: the way back when the full-screen device has no surface (the OpenGL context or pixel format
+// was refused, the size is not in the mode list). 1.004 crashed in the next line or the next frame, with
+// OpenGL saved as the renderer at every start. Now the windowed device (Software) takes over, with the same palette, one line is
+// printed, and the player can reach the options and choose another renderer. The full-screen device is kept: Alt+Enter or the
+// next start tries it again. Returns true when it went back to the window.
+static const char *gwDevName(GFXDevice *d)
+{
+   const char *n = d ? deviceManager.getDeviceName(d->getDeviceId()) : NULL;
+   return n ? n : "(none)";
+}
+
+struct GwPalette   // the current surface's palette and flags, taken before a call that may lose the surface
+{
+   GFXPalette *pal;
+   DWORD       flags;
+   GwPalette(GFXDevice *d, GFXPalette *other) : pal(other), flags(GFX_DMF_RCLIP)
+   {
+      if (d != NULL && d->getSurface() != NULL) {
+         pal   = d->getSurface()->getPalette();
+         flags = d->getSurface()->getFlags();
+      }
+   }
+};
+
+bool GWCanvas::backToWindow(GFXPalette *in_pal, DWORD in_flags, const char *in_why)
+{
+   if (current == NULL || !current->isFullscreen() || current->getSurface() != NULL ||
+       windowedDevice == NULL || windowedDevice == current)
+      return false;
+   Point2I res = current->getResolution();
+   char line[200];
+   sprintf(line, "%s could not be started at %dx%d (%.60s): back to the %s window. Choose another renderer in the options.",
+           gwDevName(current), res.x, res.y, in_why, gwDevName(windowedDevice));
+   gwDisplayLogLine(line);
+
+   bool ignore = ignoreSizeMessages;
+   ignoreSizeMessages = true;
+   current->disable();
+   current = windowedDevice;
+   current->modeSwitch(0);
+   current->enable(in_pal, in_flags);
+   GWWindow::setClientSize(current->getResolution());
+   palette = in_pal;
+   if (current->getSurface()) {
+      current->getSurface()->flushTextureCache();
+      setPalette(in_pal);
+   }
+   surfaceChanged();
+   ignoreSizeMessages = ignore;
+   return true;
+}
+
+bool GWCanvas::setFSResolution(Point2I &res)
+{
+   if (fullscreenDevice == NULL)
+      return false;
+   GwPalette was(current, palette);
+   bool ok = fullscreenDevice->setResolution(res);
+   if (backToWindow(was.pal, was.flags, "setFSResolution"))
+      return false;
+   return ok;
+}
+
+#line 156
 bool GWCanvas::setFullscreenDevice(const char *name)
 {
    GFXPalette *palette = NULL;
@@ -174,9 +242,24 @@ bool GWCanvas::setFullscreenDevice(const char *name)
    if (fullscreenDevice)
    {
       const char *deviceName = getDeviceName(fullscreenDevice->getDeviceId());
-      if (deviceName && !stricmp(deviceName, name) )
+      if (deviceName && !stricmp(deviceName, name) ) {
+         // stable build: the current device without a surface is tried again
+         if (current == fullscreenDevice && current->getSurface() == NULL) {
+            current->enable(this->palette, GFX_DMF_RCLIP);
+            if (backToWindow(this->palette, GFX_DMF_RCLIP, "setFullscreenDevice"))
+               return false;
+            surfaceChanged();
+         }
+#line 170
          return true;
+      }
+#line 171
    }
+
+   GFXDevice *newDevice = deviceManager.allocateDevice(name, getAppHandle(), getHandle());   // stable build: as below
+   if (newDevice == NULL)
+      return false;
+#line 172
 
    bool fs = false;
 
@@ -192,12 +275,15 @@ bool GWCanvas::setFullscreenDevice(const char *name)
       current = NULL;
    }
    deviceManager.freeDevice(fullscreenDevice);
-   fullscreenDevice = deviceManager.allocateDevice(name, getAppHandle(), getHandle());
+   fullscreenDevice = newDevice;
    if(fs)
    {
       current = fullscreenDevice;
       current->modeSwitch(1);
       current->enable(palette, flags);
+      if (backToWindow(palette, flags, "setFullscreenDevice"))   // stable build
+         return false;
+#line 193
    }
    if(current && current->getSurface())
       current->getSurface()->flushTextureCache();
@@ -212,6 +298,23 @@ bool GWCanvas::setWindowedDevice(const char *name)
    DWORD flags         = 0;
 
    if(!deviceManager.deviceNameValid(name))
+      return false;
+
+   // stable build: a renderer that cannot run in a window (OpenGL, written by hand into defaultPrefs.cs) is refused and
+   // the old one kept; the new device is made before the old one goes. OGLDevice::create gives NULL for a second device: 1.004 crashed.
+   GFXDeviceDescriptor *deviceList;
+   int deviceCount;
+   deviceManager.enumerateDevices(deviceCount, deviceList);
+   for (int d = 0; d < deviceCount; d++)
+      if (deviceList[d].name != NULL && !stricmp(deviceList[d].name, name) && !(deviceList[d].flags & GFXDeviceDescriptor::runsWindowed)) {
+         char line[200];
+         sprintf(line, "%.40s cannot run in a window: the windowed renderer stays %s.", name, gwDevName(windowedDevice));
+         gwDisplayLogLine(line);
+         return false;
+      }
+   GFXDevice *newDevice = deviceManager.allocateDevice(name, getAppHandle(), getHandle());
+   if (newDevice == NULL)
+#line 207
       return false;
 
    bool win = false;
@@ -230,7 +333,7 @@ bool GWCanvas::setWindowedDevice(const char *name)
       current = NULL;
    }
    deviceManager.freeDevice(windowedDevice);
-   windowedDevice = deviceManager.allocateDevice(name, getAppHandle(), getHandle());
+   windowedDevice = newDevice;
    if(win)
    {
       current = windowedDevice;
@@ -279,7 +382,12 @@ bool GWCanvas::setResolution(Point3I &size)
       const Point2I &curRes = current->getResolution();
       Point2I newRes(size.x, size.y);
       if(newRes.x != curRes.x || newRes.y != curRes.y || current->isFullscreen() == false) {
+         GwPalette was(current, palette);
+#line 274
          current->setResolution( newRes );
+         if (backToWindow(was.pal, was.flags, "setResolution"))   // stable build
+            return false;
+#line 275
       }
 
       AssertWarn(current->getSurface(), "GWCanvas::setResolution: Unable to set video mode");
@@ -457,14 +565,24 @@ BOOL GWCanvas::onEraseBkgnd(HDC hDC)
 
 void GWCanvas::nextRes()
 {
-   if(current && !sizeLocked)
+   if(current && !sizeLocked) {
+      GwPalette was(current, palette);
+#line 453
       current->nextRes();
+      backToWindow(was.pal, was.flags, "nextRes");   // stable build
+   }
+#line 454
 }
 
 void GWCanvas::prevRes()
 {
-   if(current && !sizeLocked)
+   if(current && !sizeLocked) {
+      GwPalette was(current, palette);
+#line 459
       current->prevRes();
+      backToWindow(was.pal, was.flags, "prevRes");   // stable build
+   }
+#line 460
 }
 
 //------------------------------------------------------------------------------
@@ -493,6 +611,8 @@ void GWCanvas::surfaceSwap()
       current = fullscreenDevice;
       current->modeSwitch(1);
       current->enable(pPalette, flags);
+      backToWindow(pPalette, flags, "surfaceSwap");   // stable build
+#line 488
    }
    
    if ( current )
@@ -600,6 +720,9 @@ void GWCanvas::onSysCommand(UINT cmd, int x, int y)
                oldSize     = getClientSize();
             }
             surfaceSwap();
+            if (current && !current->isFullscreen())   // stable build: no surface, back in the window: not maximized
+               return;
+#line 595
          }
          break;
 

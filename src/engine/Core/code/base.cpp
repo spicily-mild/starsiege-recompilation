@@ -231,7 +231,7 @@ const char* __cdecl avar(const char *in_msg, ...)
    static char buffer[1024];
    va_list pArgs;
    va_start(pArgs, in_msg);
-   vsprintf(buffer, in_msg, pArgs);
+   vsnprintf(buffer, sizeof(buffer) - 1, in_msg, pArgs); buffer[sizeof(buffer) - 1] = 0;   // stable build: bounded
    return( buffer );
 }
 

@@ -11,7 +11,7 @@
 
 #define ST_INIT_SIZE 15
 
-static char scratchBuffer[1024];
+static char scratchBuffer[16384];   // stable build: was 1024; prependDollar has no bound
 
 void expandEscape(char *dest, const char *src)
 {
@@ -52,11 +52,11 @@ void expandEscape(char *dest, const char *src)
          if(dig1 < 10)
             dig1 += '0';
          else
-            dig1 += 'A';
+            dig1 += 'A' - 10;   // stable build: was 'A', so E9 was written as \xO9 and never read again
          if(dig2 < 10)
             dig2 += '0';
          else
-            dig2 += 'A';
+            dig2 += 'A' - 10;
          *dest++ = dig1;
          *dest++ = dig2;
       }
@@ -211,15 +211,15 @@ const char *Dictionary::getSearchString(SEARCH_MODE mode, const char *entryStrin
       if (entryString[0] != '$')
       {
          searchStrBuffer[0] = '$';
-         strcpy(&searchStrBuffer[1], entryString);    
+         strncpy(&searchStrBuffer[1], entryString, 254);   // stable build: bounded, the last byte of the static buffer stays 0    
       }
       else 
-         strcpy(searchStrBuffer, entryString);
+         strncpy(searchStrBuffer, entryString, 255);
    }
    else
    {
       AssertFatal(entryString[0] != '$', "attempting to search functions using search string for variables");
-      strcpy(searchStrBuffer, entryString);
+      strncpy(searchStrBuffer, entryString, 255);
    }
    return searchStrBuffer;
 }   
@@ -271,7 +271,7 @@ void Dictionary::exportEntries(SEARCH_MODE mode, const char *entryString, const 
    if (!varNameList.size())
       return;
    
-   char expandBuffer[1024];
+   static char expandBuffer[65536];   // stable build: was 1024 with no bound; a script value may be longer
    int i;
    if(fileName)
    {
@@ -284,14 +284,14 @@ void Dictionary::exportEntries(SEARCH_MODE mode, const char *entryString, const 
       else
          iostrm = new FileWStream(fileName);
 
-      char buffer[1024];
+      static char buffer[sizeof(expandBuffer) + 1024];
 
       AssertFatal(varNameList.size() == varValueList.size(), "invalid varName, varValue pair");
       for(i = 0; i < varNameList.size(); i++)
       {
          if (mode == VARIABLES)
          {
-            expandEscape(expandBuffer, varValueList[i]);
+            if(strlen(varValueList[i]) * 4 + strlen(varNameList[i]) + 16 > sizeof(expandBuffer)) continue; expandEscape(expandBuffer, varValueList[i]);
             sprintf(buffer, "%s = \"%s\";\r\n", varNameList[i], expandBuffer);
          }
          else
@@ -309,7 +309,7 @@ void Dictionary::exportEntries(SEARCH_MODE mode, const char *entryString, const 
       {
          if (mode == VARIABLES)
          {
-            expandEscape(expandBuffer, varValueList[i]);
+            if(strlen(varValueList[i]) * 4 + strlen(varNameList[i]) + 16 > sizeof(expandBuffer)) continue; expandEscape(expandBuffer, varValueList[i]);
             Console->printf("%s = \"%s\";", varNameList[i], expandBuffer);
          }
          else

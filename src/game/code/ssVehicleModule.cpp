@@ -351,6 +351,12 @@ Vehicle::Vehicle()
    throttleScale   = 1.0f;
    this->terrainObject = 0;
    navMarker      = 0;
+   // stable build: the nav-marker one-shot pair starts defined. Stock 1.004 never set it here, so
+   // the first packVehicleState sent a leftover byte as the flag (and leftover floats); the server
+   // ignores them without NAV_MARKER_REQUEST. Same bits on the wire, now false and (0,0).
+   navMarkerPending = false;
+   navMarkerAt.set( 0.0f, 0.0f );
+#line 354
    this->destroyedPartCodes = 0;
    this->lockReportSource = 0;
    inHighlightSet = 0;
@@ -1335,7 +1341,11 @@ void Vehicle::deleteAttachedObject()
    if( !attached )
       return;
 
-   ( this )->clearNotify( attached );
+   // stable build: 1.004 cleared the shared link here always; a trackedTarget, task
+   // target or Flyer nav slot on the marker then outlived it without a notify. Kept while another slot holds it:
+   // onDeleteNotify then clears those slots (navMarker is already 0 by then).
+   releaseNotifyRef( attached, NotifyRefNavMarker );
+#line 1328
 
    // RE-READ, deliberately (the original load is repeated).
    ( (SimManager *) getManager() )->deleteObject(
@@ -1761,7 +1771,7 @@ bool Vehicle::onAdd()
    // Bit 0 of the state flags: this manager owns the vehicle; the other bits are kept.
    vehicleStateFlags.set( SS_VEHICLE_STATE_LOCALLY_OWNED, (Int32) getManager()->getId() == ownerClientId );
 
-   getManager()->addObject( weaponArray );
+   if( !weaponArray ) return false; getManager()->addObject( weaponArray );   // stable build: never set up (newObject of the bare class)
    deleteNotify( weaponArray );
 
    // A preview vehicle skips to the common tail.
@@ -1962,6 +1972,19 @@ void Vehicle::onDeleteNotify( SimObject *object )
           && isLocallyOwned() )
       {
          ssPostSquadOrder( 1, this, SS_SQUAD_CMD_ATTACK, 0, 0, 0 );
+         // stable build: the attack order runs at once (runGuardedCallback ->
+         // OrderAttack::execute -> setTrackedTarget( 0 )), but it is refused when this vehicle is itself being
+         // deleted (Herc::processEvent: isRemoved), is a wreck (handleObjectEventWithChatter: destroyed type)
+         // or is inside another order (runGuardedCallback drops it). 1.004 then kept trackedTarget on the
+         // object that is freed right after this call, and the next setTrackedTarget / tick read it.
+         if( trackedTarget == object )
+         {
+            if( isRemoved() )
+               trackedTarget = 0;
+            else
+               setTrackedTarget( 0 );
+         }
+#line 1954
       }
       else
       {
@@ -2026,7 +2049,7 @@ bool Vehicle::processEvent( const SimEvent *event )
       case SS_EV_SET_CONTROL_OBJECT:
          {
          SimGui::TSControl *o = (SimGui::TSControl *) this->getManager()->findObject( HudManagerId );
-         o->setObject( this, 0 );                                        // SimGui::TSControl::setObject
+         if( o ) o->setObject( this, 0 );   // stable build: a server has no view                                      // SimGui::TSControl::setObject
          break;
          }
 
@@ -3680,8 +3703,16 @@ void Vehicle::inspectRead( Inspect *insp )
 
    Bool flag;
    Int32 profile;
-   insp->readIStringPairList( IDSTR_V_PILOT, profile );
-   setAiProfileAndReload( profile );
+   // stable build: inspectWrite publishes the pilot list only when ownerClientId == ServerManagerId; the
+   // read took it unconditionally, so for a player vehicle every later field was read from the wrong place
+   // and its data could not be changed in the tree or mission editor.  The read has the write's test now.
+   // (memstar ExeFixes.cpp:245-262 NOPs the write's test and then hides the field again in 1.004.)
+   if( ownerClientId == ServerManagerId )
+   {
+      insp->readIStringPairList( IDSTR_V_PILOT, profile );
+      setAiProfileAndReload( profile );
+   }
+#line 3671
 
    if( vehicleDefinition->restricted == 0 )
    {
@@ -4260,6 +4291,28 @@ bool Vehicle::checkTargetStillCurrent()
 
 Int32 bitMaskToIndex( UInt8 teamMask );
 
+// stable build: see ssVehicleClass.h. The Flyer slots are read in ssFlyerMovement.cpp
+// (ssFlyerNavHoldsRef: dynamic_cast to Flyer, false for a Herc or Tank). Pointer compares only, no dereference.
+bool ssFlyerNavHoldsRef( Vehicle *vehicle, SimObject *obj, Int32 exceptSlot );
+
+bool Vehicle::notifyRefHeldElsewhere( SimObject *obj, Int32 slot )
+{
+   if( slot != NotifyRefTracked && trackedTarget == obj )
+      return true;
+   if( slot != NotifyRefTask && taskController && (SimObject *) taskController->targetBlock.target == obj )
+      return true;
+   if( slot != NotifyRefNavMarker && navMarker && (SimObject *) navMarker == obj )
+      return true;
+   return ssFlyerNavHoldsRef( this, obj, slot );
+}
+
+void Vehicle::releaseNotifyRef( SimObject *obj, Int32 slot )
+{
+   if( obj != 0 && !notifyRefHeldElsewhere( obj, slot ) )
+      clearNotify( obj );
+}
+
+#line 4249
 // Used by ssHudMtrAimReticle.cpp
 namespace SimGui { extern bool gHudReticleTargetChanged; extern bool gHudReticleTargetChangedLatch; }
 
@@ -4315,18 +4368,18 @@ void Vehicle::setTrackedTarget( SimObject *target )
 
       if( !trackedTarget->isRemoved() )
       {
-         // stable build (a crash with 192 AI on the TDM To Your Knees map): the vehicle has ONE delete-notify link to an
-         // object (SimObjectList::pushBack dedups), shared by trackedTarget and the AI task's
-         // targetBlock.target. Under HoldPosition (= SS_VEHICLE_ORDER_TASK_SUPPRESS) the task is not
-         // cleared below, so 1.004 dropped the link the task still relied on; when that object was
-         // deleted the task kept a freed pointer and the next setTargetObject (an 'order formation')
-         // crashed in clearNotify on it. Keep the link while the task still holds the object.
-         if( !( taskController && orderFlags.test( SS_VEHICLE_ORDER_TASK_SUPPRESS )
-                && (SimObject *) taskController->targetBlock.target == trackedTarget ) )
-            clearNotify( trackedTarget );
+         // stable build (after a crash with 200 AI): the vehicle has
+         // ONE delete-notify link to an object (SimObjectList::pushBack dedups), shared by trackedTarget, the
+         // AI task's targetBlock.target, the nav marker and a Flyer's nav slots. 1.004 cleared it here always
+         // (then cleared the task only without HoldPosition = SS_VEHICLE_ORDER_TASK_SUPPRESS), so a task or a
+         // Flyer nav slot still holding the object was never told of its deletion and kept a freed pointer
+         // (the crash: clearNotify on it in setTargetObject). The task is cleared first (stock's own
+         // arm, stock condition), then the link is dropped only when no other slot holds the object.
 #line 4305
          if( taskController && !orderFlags.test( SS_VEHICLE_ORDER_TASK_SUPPRESS ) )
             taskController->clearTaskOnTargetDeleted( trackedTarget );
+         releaseNotifyRef( trackedTarget, NotifyRefTracked );
+#line 4307
          if( SimGame::get()->getManager( SimGame::SERVER ) == manager )
          {
             TargeteurChangedEvent ev( this, 0 );
@@ -4557,7 +4610,7 @@ const char *__fastcall Vehicle::getDisplayName( Int32 viewerTeamMask ) const
    {
       if( ownerClientId != ServerManagerId )
       {
-         return PlayerManager::get( getManager() )->findEntryById( ownerClientId )->name;
+         if( PlayerManager::get( getManager() )->findEntryById( ownerClientId ) ) return PlayerManager::get( getManager() )->findEntryById( ownerClientId )->name;   // stable build: the owner may have left
       }
       if( pilotRecord && pilotRecord->name )
          return pilotRecord->name;
@@ -8956,7 +9009,7 @@ void setVehicleFileName( Vehicle *vehicle, const char *vehicleName )
 //@WRITTEN 0x0047ac30 Vehicle::playSequenceAndReplicate
 void Vehicle::playSequenceAndReplicate( Int32 sequence, bool forward )
 {
-   Int32 i;
+   Int32 i; if( !esShapeInstance || sequence < 0 || sequence >= esShapeInstance->getShape().fSequences.size() ) return;   // stable build: a number the shape does not have
 
    if( SimGame::get()->getManager( SimGame::SERVER ) == manager )
       setMaskBits( NetMaskAnimationThreads );

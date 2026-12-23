@@ -44,6 +44,8 @@ extern VectorPtr<SimObject *> gSSAiTrackedObjects;       // defined in aiManeuve
 #include <hercPlugin.h>
 
 bool  gSSCollisionDetail = false;
+extern Int32 gSSAiFormationModeFix; // stable build: aiManeuverFiring.cpp, $AI::formationModeFix (0 = 1.004)
+#line 47
 
 void appendGlobalObject( SimObject *in_object );
 float computeHeadingFromVector( const RMat3F *transform );
@@ -100,6 +102,8 @@ void HercPlugin::init()
    console->addCommand( Cmd_localNavIgnoreEverything, "localNavIgnoreEverything", this );
    console->addCommand( Cmd_getVehicleTechBase, "getVehicleTechBase", this );
    console->addCommand( Cmd_violate, "violate", this );
+   console->addVariable( 0, "$AI::formationModeFix", CMDConsole::Int, &gSSAiFormationModeFix );   // stable build: 0 = 1.004
+#line 103
 
    m_reserved[ 1 ] = 0;
    m_reserved[ 2 ] = 0;
@@ -177,7 +181,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
          if( argc == 3 )
          {
             Int32      pilotId = atoi( argv[2] );
-            SimObject *obj     = serverManager->findObject( argv[1] );
+            SimObject *obj     = serverManager ? serverManager->findObject( argv[1] ) : 0;   // stable build: NULL test
             if( obj == 0 )
                break;
             SimSet  *set = dynamic_cast<SimSet *>( obj );
@@ -207,7 +211,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
       case Cmd_setHercOwner:
          if( argc >= 3 )
          {
-            SimObject *slaveObject = serverManager->findObject( argv[1] );
+            SimObject *slaveObject = serverManager ? serverManager->findObject( argv[1] ) : 0;   // stable build: NULL test
             if( slaveObject != 0 )
             {
                SimSet *slaveSet = dynamic_cast<SimSet *>( slaveObject );
@@ -261,7 +265,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
                      }
                   }
                   break;
-               }
+               } if( slave == 0 ) break;   // stable build: the wrong kind of object
                if( ownerSet != 0 )
                {
                   for( SSSetWalk j( ownerSet ); *j != 0; ++j )
@@ -284,7 +288,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
                slave->pushOrClearOwnerIds( 0 );
                break;
             }
-            console->printf( avar( "SetHercOwner: Herc not found %s", argv[1] ) );
+            console->printf( "%s", avar( "SetHercOwner: Herc not found %s", argv[1] ) );
             break;
          }
          console->printf( "SetHercOwner(%%slaveId, %%ownerId); // id's may be group's" );
@@ -294,7 +298,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
       case Cmd_setTurretOwner:
          if( argc >= 3 )
          {
-            SimObject *slaveObject = serverManager->findObject( argv[1] );
+            SimObject *slaveObject = serverManager ? serverManager->findObject( argv[1] ) : 0;   // stable build: NULL test
             if( slaveObject != 0 )
             {
                SimSet *slaveSet = dynamic_cast<SimSet *>( slaveObject );
@@ -348,7 +352,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
                      }
                   }
                   break;
-               }
+               } if( slave == 0 ) break;   // stable build: the wrong kind of object
                if( ownerSet != 0 )
                {
                   for( SSSetWalk j( ownerSet ); *j != 0; ++j )
@@ -371,10 +375,10 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
                slave->addOwner( 0 );
                break;
             }
-            console->printf( avar( "SetTurretOwner: Herc not found %s", argv[1] ) );
+            console->printf( "%s", avar( "SetTurretOwner: Herc not found %s", argv[1] ) );
             break;
          }
-         console->printf( "SetTurretOwner(%slaveId,%ownerId); // id's may be group's" );
+         console->printf( "SetTurretOwner(%%slaveId,%%ownerId); // id's may be group's" );
          break;
 
       //------------------------------------------------------------------ 16 order
@@ -495,9 +499,9 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
             float fov = atof( argv[1] );
             if( fov == 0.0f )
                break;
-            SimSet *squad = dynamic_cast<SimSet *>( manager->findObject( "squad" ) );
-            Vehicle *vehicle = (Vehicle *) squad->begin();
-            vehicle->setZoomTarget( fov );
+            // stable build: 1.004 cast the list inside the set "squad" to a Vehicle and set its zoom: a crash
+            // without that set, and otherwise a write past the list. It never changed the view, so it does nothing
+            // here (scripts call it with degrees, the usage says radians).
          }
          break;
 
@@ -796,8 +800,8 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
             break;
          }
          {
-            Vehicle *vehicle = ( (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId ) )
-                                  ->ssGetControlObject();
+            PlayerPacketStreamClient *psc = (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId );
+            Vehicle *vehicle = psc ? psc->ssGetControlObject() : 0;   // stable build: no game, no stream
             float      angle   = 0.52359879f;
             Int32      side    = 0;
             if( argc > 1 && ( argv[1][0] == 'r' || argv[1][0] == 'R' ) )
@@ -846,8 +850,8 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
             break;
          }
          {
-            Vehicle *vehicle = ( (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId ) )
-                                  ->ssGetControlObject();
+            PlayerPacketStreamClient *psc = (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId );
+            Vehicle *vehicle = psc ? psc->ssGetControlObject() : 0;   // stable build: no game, no stream
             Point3F    offset( 0.0f, -25.0f, 12.0f );
             if( argc > 1 )
                offset.y = atof( argv[1] );
@@ -880,8 +884,8 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
             break;
          }
          {
-            Vehicle *vehicle = ( (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId ) )
-                                  ->ssGetControlObject();
+            PlayerPacketStreamClient *psc = (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId );
+            Vehicle *vehicle = psc ? psc->ssGetControlObject() : 0;   // stable build: no game, no stream
             Point3F    objectOffset( 0.0f, 0.0f, 5.0f );
             Point3F    cameraOffset( -6.0f, 40.0f, 2.0f );
             if( argc > 1 )
@@ -920,7 +924,7 @@ const char *HercPlugin::consoleCallback( CMDConsole *con, int id, int argc, cons
                Console->printf( "forceScope: can't find \"%s\"", argv[1] );
                break;
             }
-            if( argc > 2 )
+            if( ForceScopeHandler::find( manager ) == 0 ) break; if( argc > 2 )   // stable build: NULL test
                ForceScopeHandler::find( manager )->forceScope( obj, atof( argv[2] ) );
             else
                ForceScopeHandler::find( manager )->forceScope( obj, 2.0f );

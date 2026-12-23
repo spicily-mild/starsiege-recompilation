@@ -259,7 +259,17 @@ void Tank::initializeCockpitNodes()
       modelInstance()->commitDetailLevelAndUpdate();
    }
 
-   TS::ShapeInstance::NodeInstance *node = modelInstance()->getNode( modelInstance()->getShape().findNode( "head0" ) );
+   // stable build: a shape without head0 (stock took node -1) has a head that turns nothing
+   const Int32 headNode = modelInstance()->getShape().findNode( "head0" );
+   TS::ShapeInstance::NodeInstance *node;
+   if( headNode < 0 )
+   {
+      static TMat3F noHead( true );
+      headTransform = &noHead;
+      return;
+   }
+   node = modelInstance()->getNode( headNode );
+#line 263
    headTransform = node->fpTransform;
    node->fActive = false;
 #ifdef __clang__

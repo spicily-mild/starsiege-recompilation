@@ -207,7 +207,7 @@ TMat3F *SSMount::getWorldTransform()
 
       ( (TS::ShapeInstance *) shape )->animateDetail( 0 );
 
-      TMat3F B = ( (TS::ShapeInstance *) shape )->getTransform( nodeIndex );
+      TMat3F B = ( (TS::ShapeInstance *) shape )->getTransform( nodeIndex < 0 ? 0 : nodeIndex );   // stable build: a node the shape lacks = its root
 
       m_mul( A, B, &C );
       m_mul( C, ( (TS::ShapeInstance *) shape )->fRootDeltaTransform, &D );

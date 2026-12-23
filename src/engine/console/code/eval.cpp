@@ -425,7 +425,7 @@ int IntBinaryExprNode::evalInt(ExprEvalState *state)
       case '%':
       {
          int rv = right->evalInt(state);
-         return rv ? left->evalInt(state) % rv : 0;
+         return rv && rv != -1 ? left->evalInt(state) % rv : 0;   // stable build: by -1 the lowest number faults
       }
       case '|':
          return left->evalInt(state) | right->evalInt(state);
@@ -675,7 +675,7 @@ void FuncCallExprNode::eval(ExprEvalState *state)
    int stargtos = argtos;
 
    ExprNode *walk = args;
-   while(walk)
+   while(walk && argc < 511)   // stable build: argo and argv hold 512
    {
       walk->eval(state);
       argo[stargtos + argc] = state->curIndex;
@@ -746,7 +746,7 @@ void FuncCallExprNode::eval(ExprEvalState *state)
       argv[argtos] = ent->name;
       for(i = 1; i < argc; i++)
          argv[argtos + i] = state->baseAddr + argo[argtos + i];
-      const char *ret;
+      for(i = argc; i < argc + 32 && argtos + i < 512; i++) argv[argtos + i] = ""; const char *ret;   // stable build: an argument the caller left out reads as empty text, not NULL
       if(ent->callbackFunc)
          ret = ent->callbackFunc(state->console, ent->id, argc, (const char **) argv + argtos);
       else
@@ -817,7 +817,7 @@ void SlotAssignNode::eval(ExprEvalState *state)
    // evaluate all the arguments first:
    int argc = 0;
 
-   while(walk)
+   while(walk && argc < 128)
    {
       walk->eval(state);
       argv[argc++] = state->baseAddr + state->curIndex;
@@ -884,7 +884,7 @@ void SlotAssignListNode::eval(ExprEvalState *state, StringTableEntry objectName)
    // evaluate all the arguments first:
    int argc = 0;
 
-   while(walk)
+   while(walk && argc < 128)
    {
       walk->eval(state);
       argv[argc++] = state->baseAddr + state->curIndex;

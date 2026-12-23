@@ -130,6 +130,9 @@ public:
    // Starts a recording: the version record and the time header (called from
    // FearCSDelegate::addStreamClients).
    void updateDemoRecording();
+   // stable build: the connection's protocol version as a tag-only record.
+   void recordNetVersion(UInt32 version);
+#line 133
 
    // shouldRecordEventToStream.
    bool recordTickToStream(const SimEvent *event);

@@ -196,6 +196,9 @@ void Tank::unpackUpdate( Net::GhostManager *ghostManager, BitStream *stream )
 {
    updateAgeTimer.reset();
    Vehicle::unpackUpdate( ghostManager, stream );
+   if( Net::getLastError()[0] )     // stable build: Vehicle refused the create (unknown definition): the rest is not read
+      return;
+#line 199
    if( manager == 0 ) {
       if( isLocallyOwned() ) {
          snapHeading = (float) ( (double) ( decode16( stream->readInt( 16 ) ) ) * SS_TWO_PI - M_PI );
@@ -412,7 +415,7 @@ bool Tank::processArguments( int argc, const char **argv )
 
    VehicleDefinition *def =
       (VehicleDefinition *) findVehicleShapeRecordByKey( atoi( argv[ 0 ] ) );
-
+   if( !def ) return false;   // stable build: no such vehicle, as Herc and Flyer
    Int32           i;
    SSMountTypeList list;
    list.bytes[ 0 ] = def->hardPoints.size();

@@ -762,14 +762,24 @@ void SimCameraEasy::keepAboveTerrain()
 //@WRITTEN 0x0040b65c SimCameraEasy::setObjects
 void SimCameraEasy::setObjects( SimObject *object0, SimObject *object1 )
 {
-   if( binding.object0 )
-      clearNotify( binding.object0 );
+   // stable build: both slots share ONE delete-notify link per object
+   // (SimObjectList::pushBack dedups). 1.004 cleared the old object1 after linking the new object0, so
+   // setObjects( B, x ) from ( A, B ) left object0 = B with no link (and the same for an object in both slots):
+   // its deletion was never seen and the camera kept the freed pointer. An old object is now let go only when
+   // neither new slot holds it; the slots and the links that remain are as in 1.004.
+   SimObject *old0 = binding.object0;
+   SimObject *old1 = binding.object1;
+#line 765
    binding.object0 = object0;
+   binding.object1 = object1;
+   if( old0 && old0 != object0 && old0 != object1 )
+      clearNotify( old0 );
+   if( old1 && old1 != old0 && old1 != object0 && old1 != object1 )
+      clearNotify( old1 );
+#line 766
    if( binding.object0 )
       deleteNotify( binding.object0 );
-   if( binding.object1 )
-      clearNotify( binding.object1 );
-   binding.object1 = object1;
+#line 771
    if( binding.object1 )
       deleteNotify( binding.object1 );
 }
@@ -970,6 +980,11 @@ void SimCameraEasyEvent::pack( SimManager *, Net::PacketStream *ps, BitStream *b
 //@WRITTEN 0x0040bc60 SimCameraEasyEvent::unpack
 void SimCameraEasyEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends SimCameraEasyEvent (PlayerManager::broadcastCameraEasyEvent, to each ghost manager's stream);
+   // no stock client posts one to a server.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 971
    Net::GhostManager *gm = ps->getGhostManager();
    mode = bstream->readInt( 4 );
    if( bstream->readFlag() )

@@ -1213,6 +1213,8 @@ void SoundEvent::unpack(SimManager *manager, Net::PacketStream *ps, BitStream *b
    SimEvent::unpack(manager, ps, bstream);
    msg = (Sfx::SoundEvent::MessageType)bstream->readInt(2);
    bstream->readString(name);
+   name[251] = '\0';   // stable build: room for ".wav" in name[256] (readString gives up to 255 characters)
+#line 1216
    strcat(name, ".wav");
    profileId = bstream->readInt(32);
    if (bstream->readFlag())

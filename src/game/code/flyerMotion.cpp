@@ -261,6 +261,9 @@ void Flyer::unpackUpdate( Net::GhostManager *gm, BitStream *bs )
 {
    rxAgeTimer.reset();
    Parent::unpackUpdate( gm, bs );
+   if( Net::getLastError()[0] )     // stable build: Vehicle refused the create (unknown definition): the rest is not read
+      return;
+#line 264
    if( manager == 0 )
    {
       if( isLocallyOwned() )
@@ -640,7 +643,7 @@ bool Flyer::processArguments( int argc, const char **argv )
    }
 
    FlyerDefinition *def = findFlyerDefinition( atoi( argv[ 0 ] ) );
-
+   if( !def ) return false;   // stable build: no such vehicle
    Int32           i;
    SSMountTypeList list;
    list.bytes[ 0 ] = def->hardPoints.size();

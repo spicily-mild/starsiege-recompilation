@@ -257,7 +257,7 @@ void IRCClient::_sendf(const char *format, ...)
    char buffer[2048];
    va_list pArgs;
    va_start(pArgs, format);
-   vsprintf(buffer, format, pArgs);
+   vsnprintf(buffer, sizeof(buffer) - 1, format, pArgs); buffer[sizeof(buffer) - 1] = 0;   // stable build: bounded
    _send( buffer );
 }   
 
@@ -824,7 +824,7 @@ void IRCClient::newMessage(Channel *c, DWORD tag, ...)
    va_list pArgs;
    va_start(pArgs, tag);
    const char *message = SimTagDictionary::getString(manager, tag);
-   vsprintf(buffer, message, pArgs);
+   vsnprintf(buffer, sizeof(buffer) - 1, message, pArgs); buffer[sizeof(buffer) - 1] = 0;
 
    newMessage(c, buffer);
 }   
@@ -857,7 +857,7 @@ void IRCClient::newMessage(Channel *c, const char *message)
 
    if (logFile)
    {
-      sprintf(szLog, "%s: %s\n", c->name, message);
+      _snprintf(szLog, sizeof(szLog) - 1, "%s: %s\n", c->name, message); szLog[sizeof(szLog) - 1] = 0;
       logFile->write(strlen(szLog), szLog);
    }
 
@@ -865,14 +865,14 @@ void IRCClient::newMessage(Channel *c, const char *message)
    {
       case ECHO_CURRENT:
          if (c == currentChannel) 
-            Console->printf(message); break;
+            Console->printf("%s", message); break;
 
       case ECHO_STATUS:
          if (c == findChannel(CHANNEL_STATUS)) 
-            Console->printf(message); break;
+            Console->printf("%s", message); break;
 
       case ECHO_ALL:
-         Console->printf(message); break;
+         Console->printf("%s", message); break;
    }
 }   
 
@@ -1523,7 +1523,7 @@ bool IRCClient::censor(const char *str)
          char *word; 
 
          strncpy(buffer, str, MAX_PACKET);
-         buffer[MAX_PACKET] = 0;
+         buffer[MAX_PACKET-1] = 0;   // stable build: stock wrote one byte past the buffer
          strlwr(buffer);
 
          while (*p)
@@ -2160,7 +2160,7 @@ void IRCClient::statusMessage(DWORD dwTag, ...)
    va_list pArgs;
    va_start(pArgs, dwTag);
    const char *message = SimTagDictionary::getString(manager, dwTag);
-   vsprintf(buffer, message, pArgs);
+   vsnprintf(buffer, sizeof(buffer) - 1, message, pArgs); buffer[sizeof(buffer) - 1] = 0;
 
    newMessage(c, buffer);
 }

@@ -12,6 +12,8 @@
 
 #include "FilStrm.h"
 #include "resManager.h"
+#include <console.h>   // stable build
+#line 15
 
 //----------------------------------------------------------------------------
 // Class "FileRWStream" constructors
@@ -113,10 +115,16 @@ Bool FileRWStream::open(const char* in_filename, bool readOnly)
 {
    if(!readOnly && assertIsv)
    {
-      AssertISV(ResourceManager::sm_pManager == NULL ||
-               ResourceManager::sm_pManager->isValidWriteFileName(in_filename) == true,
-               avar("Attempted write to file: %s.\n"
-                     "File is not in a writable directory.", in_filename));
+      // stable build: was AssertISV, a message box and the end of the program
+      if(ResourceManager::sm_pManager != NULL &&
+         ResourceManager::sm_pManager->isValidWriteFileName(in_filename) != true)
+      {
+         Console->printf("Attempted write to file: %s. File is not in a writable directory.", in_filename);
+         close();
+         SetLastError(ERROR_ACCESS_DENIED);   // what saveGame shows
+         return FALSE;
+      }
+#line 120
    }
 	close();
 

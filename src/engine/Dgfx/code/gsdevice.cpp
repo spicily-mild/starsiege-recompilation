@@ -213,9 +213,12 @@ GFXSoftwareDevice::getResSpec(const Point2I& in_rRes)
       if (itr->res.x == in_rRes.x && itr->res.y == in_rRes.y)
          return *itr;
    }
-   AssertFatal(false, "Should never have passed in a bogus res.");
-
-   return *(resVector.begin());
+   // stable build: not in the list, or a display with no 8-bit modes (empty list, 1.004 read through NULL)
+   static ResSpecifier s_plain;
+   s_plain.res       = in_rRes;
+   s_plain.isVirtual = false;
+   return s_plain;
+#line 219
 }
 
 bool GFXSoftwareDevice::setResolution(Point2I &res, GFXPalette *palette, DWORD flags, bool fullscreen)

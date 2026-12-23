@@ -430,6 +430,9 @@ inline void Inspect::read(const SimTag des, Bool *listDefines, IString filter, I
    _read(Type_Tag, des, sizeof(Inspect_Tag), (void *)&tag);
    if (listDefines)
       *listDefines = tag.listDefines;
+   // stable build: callers that do not want the filter pass 0.  1.004 passed a literal text here, which this line then
+   // wrote over; in the Clang exe a literal is read-only, so the mission editor's Apply ended the game.
+#line 433
    if (filter)
       strcpy(filter, tag.filter);
    tagVal = tag.tagVal;

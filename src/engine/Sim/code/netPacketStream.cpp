@@ -480,6 +480,15 @@ void PacketStream::endRecording()
    }
 }
 
+// stable build: the lengths and client numbers of a recording were used untested. noClient: the record is for a
+// client that is not there: a damaged file, or a playback that still ran when another one was started and took its clients
+static void printDamagedRecording(const char *fileName, bool noClient)
+{
+   Console->printf(noClient ? "Playback ended, no receiver for a record (damaged file, or another recording was started): %s"
+      : "Damaged recording, playback ended: %s", fileName);
+}
+
+#line 466
 void PacketStream::processRecorder(DWORD time)
 {
    if(streamMode == PlaybackMode)
@@ -510,15 +519,30 @@ void PacketStream::processRecorder(DWORD time)
             }
             if(destIdx == 0xFF)
             {
-               UInt16 len;
+               UInt16 len = 0;
                demoReadFile.read(&len);
-               demoReadFile.read(len, buf);
+               // stable build
+               if(len > sizeof(buf) || demoReadFile.getStatus() != STRM_OK || !demoReadFile.read(len, buf))
+               {
+                  printDamagedRecording(fileName, false);
+                  endPlayback();
+                  return;
+               }
+#line 499
                currentTime = timeOffset + nextEventTime;
                handlePacket(buf, len);
             }
             else
             {
-               PacketStreamClient *cl = (PacketStreamClient *) objectList[destIdx];
+               // stable build
+               PacketStreamClient *cl = destIdx < objectList.size() ? (PacketStreamClient *) objectList[destIdx] : NULL;
+               if(!cl)
+               {
+                  printDamagedRecording(fileName, true);
+                  endPlayback();
+                  return;
+               }
+#line 505
                cl->processRecorderStream(&demoReadFile, nextEventTime + timeOffset);
             }
             nextEventTime = 0xFFFFFFFF;
@@ -590,7 +614,7 @@ bool PacketStream::onSimTimerEvent(const SimTimerEvent *)
             break;
          if(destIdx == 0xFF)
          {
-            UInt16 len;
+            UInt16 len = 0;
             demoReadFile.read(&len);
             if(len == 0xFFFF)
             {
@@ -600,13 +624,28 @@ bool PacketStream::onSimTimerEvent(const SimTimerEvent *)
             else
             {
                // it's a packet for me, so I'll just read it in and handle it.
-               demoReadFile.read(len, buf);
+               // stable build
+               if(len > sizeof(buf) || demoReadFile.getStatus() != STRM_OK || !demoReadFile.read(len, buf))
+               {
+                  printDamagedRecording(fileName, false);
+                  endPlayback();
+                  return true;
+               }
+#line 587
                handlePacket(buf, len);
             }
          }
          else
          {
-            PacketStreamClient *cl = (PacketStreamClient *) objectList[destIdx];
+            // stable build
+            PacketStreamClient *cl = destIdx < objectList.size() ? (PacketStreamClient *) objectList[destIdx] : NULL;
+            if(!cl)
+            {
+               printDamagedRecording(fileName, true);
+               endPlayback();
+               return true;
+            }
+#line 593
             cl->processRecorderStream(&demoReadFile, 0xFFFFFFFF);
          }
       }      

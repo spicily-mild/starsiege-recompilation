@@ -57,6 +57,11 @@ const char *GuiEncyList::selectedEntryEventText()
 {
    if( gSsEncyclopediaEntries.empty() )
       return 0;
+   // Stable build: with no entry dated up to the campaign's date the list shows nothing and no row is selected (-1, or
+   // 0 after a click or a key): the entry in front of the first was read, or one still to come.
+   if( m_selectedRow < 0 || m_selectedRow >= m_endRow || m_selectedRow >= gSsEncyclopediaEntries.size() )
+#line 59
+      return 0;
    return gSsEncyclopediaEntries[ m_selectedRow ]->eventRichTxt;
 }
 

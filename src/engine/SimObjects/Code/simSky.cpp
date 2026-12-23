@@ -177,11 +177,11 @@ bool SimSky::processArguments(int argc, const char **argv)
          }
          float featureAz = atof(argv[4]);
          int tx[16];
-         char *tok = strtok((char *) argv[5], ",");
+         char *tok = strtok((char *) argv[5], ",");   // stable build: a short list reads as 0
          for (int i = 0; i < 16; i++)
          {
-            tx[i] = atoi(tok);
-            tok = strtok(0, ",");
+            tx[i] = tok ? atoi(tok) : 0;
+            if (tok) tok = strtok(0, ",");
          }
 
          set(matTag, featureAz, tx);
@@ -540,11 +540,17 @@ void SimSky::renderSkyBand(TSRenderContext &rc)
       gfxSurface->setAlphaSource(GFX_ALPHA_NONE);
       gfxSurface->setTexturePerspective(FALSE);
       gfxSurface->setTransparency(FALSE);
-      gfxSurface->setTextureMap(hMaterialList->getMaterial(textures[0]).getTextureMap());
+      // stable build: textures[] comes from the server's sky record (4 bits each); held to the material
+      // list as the band loop below (modulo) and the haze scan (0) already do.  A stock value is in range.
+      int fillTexture = textures[0];
+      if (fillTexture < 0 || fillTexture >= hMaterialList->getMaterialsCount())
+         fillTexture = 0;
+      gfxSurface->setTextureMap(hMaterialList->getMaterial(fillTexture).getTextureMap());
+#line 544
 
       Point2F fillCoord[2];
-      const float fillInsetX = 1.0f / (hMaterialList->getMaterial(textures[0]).getTextureMap()->getWidth() * 2.0f);
-      const float fillInsetY = 1.0f / (hMaterialList->getMaterial(textures[0]).getTextureMap()->getWidth() * 2.0f);
+      const float fillInsetX = 1.0f / (hMaterialList->getMaterial(fillTexture).getTextureMap()->getWidth() * 2.0f);
+      const float fillInsetY = 1.0f / (hMaterialList->getMaterial(fillTexture).getTextureMap()->getWidth() * 2.0f);
       fillCoord[0].set(1.0f - fillInsetX, 1.0f - fillInsetY);
       fillCoord[1].set(fillInsetX, fillInsetY);
       pointArray->useIntensities(false);

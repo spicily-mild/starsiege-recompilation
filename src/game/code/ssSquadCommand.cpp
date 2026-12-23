@@ -157,7 +157,7 @@ static SimObject *resolveLocalPlayerSquadObject( Int32 id )
 //@WRITTEN 0x004ab52c parseSquadOrder
 void parseSquadOrder( CMDConsole *console, int argc, const char *argv[], bool squadMate )
 {
-   SimManager *mgr = SimGame::get()->getManager( SimGame::SERVER );
+   SimManager *mgr = SimGame::get()->getManager( SimGame::SERVER );   const char *given[ 8 ]; if( argc < 8 ) { for( int i = 0; i < 8; i++ ) given[ i ] = i < argc ? argv[ i ] : ""; argv = given; }   // stable build: 1.004 reads argv[ 3 ] to [ 5 ] without asking argc; a value left out is empty text (off, 0), not what the array held
    SimObject  *primary = mgr->findObject( argv[ 1 ] );
    if( primary == 0 || primary == (SimObject *) mgr )
       return;

@@ -10,6 +10,8 @@
 #include <string.h>
 
 Vector<SSScanXEntryBlock *> gSsScanXEntries;
+bool gSsCampaignNewsStale = false;       // stable build: see ssDynamicDataCollections.h
+#line 13
 
 
 //@WRITTEN 0x0052e91c compareScanXDates
@@ -133,6 +135,8 @@ void writeScanXFile( const char *fileName, Int32 fontTag,
    {
       Vector<DataBlockManager::Entry> &definitions =
          gCampaignDataBlocks.categories[ SS_CAMPAIGN_BLOCK_SCANX ];
+      flushScanX();                      // stable build: a loaded file's entries were only forgotten here, not freed
+#line 136
       gSsScanXEntries.setSize( definitions.size() );
       for( i = 0; i < definitions.size(); ++i )
          gSsScanXEntries[i] = static_cast<SSScanXEntryBlock *>( definitions[i].object );
@@ -164,6 +168,10 @@ void writeScanXFile( const char *fileName, Int32 fontTag,
          file.write( gSsScanXEntries[i]->type );
       }
       file.close();
+      // Stable build: the script's blocks are freed by the flush below, but the registry's list kept them: the next
+      // write, a block declared again under an old name, the training screen and the end of the program read or freed them again.
+      gCampaignDataBlocks.resetCategory( SS_CAMPAIGN_BLOCK_SCANX );
+#line 167
    }
    flushScanX();
 }

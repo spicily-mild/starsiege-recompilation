@@ -349,6 +349,13 @@ void SPMainDelegate::onGainDelegation()
       gCampaignRoster.findVehicleResources( manager, 0 );
       gCampaignRoster.unidentifiedRosterFlag = 0;
    }
+   if( gSsCampaignNewsStale )              // stable build: the last campaign's news may still be loaded
+   {
+      flushScanX();
+      flushEncyclopedia();
+      gSsCampaignNewsStale = false;
+   }
+#line 352
    Console->printf( "loading scanX: %s", gCampaignRoster.campaign->scanX );
    SimResource::get( manager )->getFullPath( gCampaignRoster.campaign->scanX, path );
    loadScanXFile( path );

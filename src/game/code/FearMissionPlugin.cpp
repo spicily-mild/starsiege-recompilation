@@ -8,10 +8,14 @@
 #if STARSIEGE_VERSION >= 1004
 #include "simTed.h"            // 1.004: Save reads SimTed::dataChanged
 #endif
+#include "filstrm.h"           // stable build: ME::Save writes the mission through a FileWStream
+#line 11
 #include <process.h>
 
 bool isWriteable(const char * file);
 static bool boolify(const char * str);
+static bool storeMissionFile(SimObject * obj, const char * target);
+#line 15
 
 void FearMissionPlugin::init()
 {
@@ -370,7 +374,7 @@ const char * FearMissionPlugin::consoleCallback( CMDConsole *, int id, int argc,
                   }
                }
                else
-                  console->printf(avar("ME::CreateObject: Unable to instantiate object of class type: %s",argv[2]));
+                  console->printf("%s", avar("ME::CreateObject: Unable to instantiate object of class type: %s",argv[2]));
             }
             else
                console->printf("ME::CreateObject:  Must call MissionCreate first");
@@ -568,19 +572,35 @@ const char * FearMissionPlugin::consoleCallback( CMDConsole *, int id, int argc,
             }
 
             // save ted
+            // stable build: the result of saveTerrain is kept (it returns "True" when the
+            //  volume was written, and prints the failure itself); the 1.004 "changed" flag is
+            //  cleared only after a terrain save that succeeded, and ME::Save answers "false"
+            //  when the terrain failed, as it does for the mission
+            bool terrainSaved = true;
+#line 553
 #if STARSIEGE_VERSION >= 1004
             if( SimTed::dataChanged )           // 1.004: only a changed terrain
 #endif
-            console->evaluate( "saveTerrain(\"terrain\",$Ted::currFile);", true );
+            {
+               const char * res = console->evaluate( "saveTerrain(\"terrain\",$Ted::currFile);", true );
+               terrainSaved = res && !stricmp( res, "True" );
+#if STARSIEGE_VERSION >= 1004
+               if( terrainSaved )
+                  SimTed::dataChanged = false;
+#endif
+            }
+#line 557
 
             // save med
             SimObject * obj = serverManager->findObject( "MissionGroup" );
             if( obj )
             {
-               Persistent::Base::openDictionary();
-               bool failed = obj->fileStore( fileBuf, 0 ) != 0;
-               Persistent::Base::closeDictionary();
-               if( !failed )
+               // stable build: written to NAME.mis.tmp, the old file kept as NAME.mis.bak,
+               //  then renamed over the target (storeMissionFile); a failure leaves the old
+               //  .mis as it was and prints one line
+               bool failed = !storeMissionFile( obj, fileBuf );
+               if( !failed && terrainSaved )
+#line 566
                   return( ME_Success );
                return( "false" );
             }
@@ -627,6 +647,76 @@ bool isWriteable(const char * file)
    return(false);
 }
 
+//------------------------------------------------------------------------------
+// stable build: ME::Save's safe mission write.  Stock fileStore()d straight into
+//  the .mis, so a crash, a full disk or a write error left a truncated mission and
+//  no copy.  The bytes written are the same (same store() into a file stream, same
+//  dictionary); they go to TARGET.tmp in the same folder, are flushed, the old file
+//  is copied to TARGET.bak (one generation, replaced each time), and the .tmp is
+//  renamed over the target.  Any failure deletes the .tmp, leaves the target as it
+//  was and prints one console line.  Returns true when the target was replaced.
+static bool storeMissionFile(SimObject * obj, const char * target)
+{
+   char tmpName[MAX_FILE + 8];
+   char bakName[MAX_FILE + 8];
+   if( !target || strlen( target ) + 4 >= MAX_FILE )
+   {
+      Console->printf( "ME::Save: the mission file name is too long; nothing was written" );
+      return( false );
+   }
+   sprintf( tmpName, "%s.tmp", target );
+   sprintf( bakName, "%s.bak", target );
+
+   bool ok;
+   {
+      FileWStream sio;
+      if( !sio.open( tmpName ) )
+      {
+         Console->printf( "ME::Save: could not create '%s'; the mission file was not changed", tmpName );
+         return( false );
+      }
+      Persistent::Base::openDictionary();
+      ok = obj->store( sio, 0 ) == Persistent::Base::Ok && sio.getStatus() == STRM_OK;
+      Persistent::Base::closeDictionary();
+      if( ok && !sio.flush() )
+         ok = false;
+      sio.close();
+      if( sio.getStatus() != STRM_CLOSED )
+         ok = false;
+   }
+   if( !ok )
+   {
+      DeleteFile( tmpName );
+      Console->printf( "ME::Save: writing '%s' failed (disk full or write error); the mission file was not changed", tmpName );
+      return( false );
+   }
+
+   if( GetFileAttributes( target ) != 0xffffffff &&
+       !CopyFile( target, bakName, FALSE ) )
+   {
+      DeleteFile( tmpName );
+      Console->printf( "ME::Save: could not copy the old mission file to '%s'; the mission file was not changed", bakName );
+      return( false );
+   }
+
+   if( !MoveFileEx( tmpName, target, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) )
+   {
+      // MoveFileEx is missing on Windows 9x: delete and rename there (the .bak holds the old file)
+      bool done = false;
+      if( GetLastError() == ERROR_CALL_NOT_IMPLEMENTED &&
+          DeleteFile( target ) && MoveFile( tmpName, target ) )
+         done = true;
+      if( !done )
+      {
+         DeleteFile( tmpName );
+         Console->printf( "ME::Save: could not replace '%s' with the new mission (the old one is in '%s')", target, bakName );
+         return( false );
+      }
+   }
+   return( true );
+}
+
+#line 612
 static bool boolify(const char * str)
 {
    if(!str)

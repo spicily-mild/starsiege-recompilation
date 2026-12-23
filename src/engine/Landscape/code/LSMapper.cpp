@@ -140,9 +140,9 @@ bool LSMapper::setRules( const char *_ruleFile )
    if( stricmp( getExtension( _ruleFile ), ruleExt ) )
    {
       char * p = (char*)SimResource::get(manager)->lock( _ruleFile );
-      if( !p )
-         return( false );
-         
+      int size = SimResource::get(manager)->getSize( _ruleFile );   // stable build: another kind of file has no such count
+      if( !p || size < (int) sizeof( int ) || *(int*)p < 0 || *(int*)p > ( size - (int) sizeof( int ) ) / (int) sizeof( RuleInfo ) ) return( false );
+
       // get the number of rules and offset the pointer to start of rule info
       int numRules = *(int*)p;
       p += sizeof( int );

@@ -1,2 +1,4 @@
 1  ICON  "starsiege.ico"
 2  ICON  "starsiege.ico"
+// stable build: application manifest, DPI-aware from process start (RT_MANIFEST = 24)
+1  24  "starsiege.manifest"

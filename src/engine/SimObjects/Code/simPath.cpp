@@ -49,7 +49,7 @@ bool SimPath::onAdd()
    spm = dynamic_cast<SimPathManager *>
                      (manager->findObject(SimPathManagerId));
 
-   AssertFatal(spm, "simPath::onAdd: cannot locate SimPathManager");
+   if (!spm) return false;   // stable build: was an AssertFatal, no path manager on this side
 
    // Create our path in the path manager
    iPathID = spm->addPath(iPathID, isLooping);
@@ -71,7 +71,7 @@ bool SimPath::onAdd()
 void SimPath::onRemove()
 {
    // Delete the path and update the clients
-   spm->processEvent(&SimPathEvent(NULL, iPathID));
+   if (spm) spm->processEvent(&SimPathEvent(NULL, iPathID));
 	Parent::onRemove();
 }
 

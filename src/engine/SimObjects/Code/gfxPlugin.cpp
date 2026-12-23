@@ -94,6 +94,11 @@ void GFXPlugin::init()
 	console->addVariable(0, "$pref::OpenGL::Use32BitTex",        CMDConsole::Bool, &g_prefOGLUse32BitTex);
    console->addVariable(0, "$pref::OpenGL::NoPackedTextures",   CMDConsole::Bool, &g_prefOGLNoPackedTex);
    console->addVariable(0, "$pref::OpenGL::NoAddFade",          CMDConsole::Bool, &g_prefOGLNoAddFade);
+   {   // stable build: gOGLSfc.cpp; false = stock 1.004 (no swap interval call)
+      extern bool g_prefOGLApplyVSync;
+      console->addVariable(0, "$pref::OpenGL::applyVSync", CMDConsole::Bool, &g_prefOGLApplyVSync);
+   }
+#line 97
 
 	console->addVariable(0, "$OpenGL::TexDL", CMDConsole::Int,   &g_texDownloadThisFrame);
 	console->addVariable(0, "$OpenGL::LMDL",  CMDConsole::Int,   &g_lmDownloadThisFrame);
@@ -103,6 +108,14 @@ void GFXPlugin::init()
 	console->addVariable(0, "$OpenGL::AFK",   CMDConsole::Float, &g_oglAverageFrameKey);
 }
 
+// stable build: a line from the Window layer (gwCanvas.cpp), which has no console
+void gwDisplayLogLine(const char *line)
+{
+   if (Console != NULL)
+      Console->printf("%s", line);
+}
+
+#line 106
 const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *argv[])
 {
    argc; // unused parameter
@@ -129,7 +142,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
 					}
 
                SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
-               GFXSurface *sfc = pc->getSurface();
+               GFXSurface *sfc = pc ? pc->getSurface() : 0; if (!sfc) return 0;   // stable build: not a canvas, or no picture
                GFXBitmap *bmp = GFXBitmap::create(sfc->getWidth(), sfc->getHeight(), 24);
                if(sfc)
                {
@@ -151,7 +164,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>2 ) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                if (pc->setFullscreenDevice(argv[2]) == true) {
                   return "true";
                }
@@ -168,7 +181,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>1 ) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                pc->swapSurfaces();
 		         return 0;
             }
@@ -190,7 +203,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>2 ) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                if (stricmp(argv[2], "true") == 0) {
                   pc->setFullScreen(true);
                } else {
@@ -205,12 +218,12 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>2 ) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                Point2I res;
                sscanf(argv[2], "%dx%d", &res.x, &res.y);
                GFXDevice* pDevice = pc->getFullScreenDevice();
                Point2I final = pDevice->closestRes(res);
-               pDevice->setResolution(final);
+               pc->setFSResolution(final);   // stable build: and back to the window when no surface came
 		         return 0;
             }
          }
@@ -220,7 +233,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if (argc > 1) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                GFXDevice* pDevice = pc->getFullScreenDevice();
                if (pDevice == pc->getCurrentDevice()) {
                   if (pDevice->isVirtualFS() == true)
@@ -237,7 +250,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>1 )
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                pc->nextRes();
                Point2I res = pc->getClientSize();
                console->printf("Mode: %d x %d", res.x, res.y);
@@ -249,7 +262,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>1 )
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                pc->prevRes();
                Point2I res = pc->getClientSize();
                console->printf("Mode: %d x %d", res.x, res.y);
@@ -261,7 +274,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if ( argc>2 ) {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                if (pc->setWindowedDevice(argv[2]) == true) {
                   return 0;
                } else {
@@ -279,7 +292,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          if(argc > 2)
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+               SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
                GFXDevice *dev = pc->getCurrentDevice();
                if(dev)
                {
@@ -295,7 +308,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
                SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
-               pc->getSurface()->flushTextureCache();
+               if (pc && pc->getSurface()) pc->getSurface()->flushTextureCache();
                return 0;
             }
          }
@@ -306,7 +319,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
 					
 					for ( iter = set->begin(); iter != set->end(); iter++ )
 						if ( SimCanvas *pc = dynamic_cast<SimCanvas*>(*iter) )
-		               pc->getSurface()->flushTextureCache();
+		               if (pc->getSurface()) pc->getSurface()->flushTextureCache();
 							
 					return 0;							
 				}
@@ -347,7 +360,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
                     deviceList[i].flags & GFXDeviceDescriptor::runsFullscreen ? " (FS)" : "",
                     deviceList[i].flags & GFXDeviceDescriptor::runsWindowed ? " (W)" : "");
             } else {
-               bptr += sprintf(bptr, "%s (%s):%s%s ", deviceList[i].name, deviceList[i].pRendererName,
+               bptr += sprintf(bptr, "%s (%.400s):%s%s ", deviceList[i].name, deviceList[i].pRendererName,
                     deviceList[i].flags & GFXDeviceDescriptor::runsFullscreen ? " (FS)" : "",
                     deviceList[i].flags & GFXDeviceDescriptor::runsWindowed ? " (W)" : "");
             }
@@ -364,6 +377,11 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
                   if(j == deviceList[i].resolutionCount - 1)
                      break;
                   bptr += sprintf(bptr, ", ");
+                  if (bptr - buffer > 900) {   // stable build: a long mode list goes on in the next line
+                     console->printf("%s", buffer);
+                     bptr = buffer;
+                  }
+#line 367
                }
             }
             console->printf("%s", buffer);
@@ -397,7 +415,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
                }
 
                console->setFloatVariable("pref::Display::gammaValue", newGamma);
-               pc->getSurface()->setGamma(newGamma);
+               if (pc && pc->getSurface()) pc->getSurface()->setGamma(newGamma);
 
                return 0;
             }
@@ -441,7 +459,7 @@ const char *GFXPlugin::consoleCallback(CMDConsole*,int id,int argc,const char *a
          }
          if ( SimObject* obj = manager->findObject(argv[1]) )
          {
-            SimCanvas *pc = dynamic_cast<SimCanvas*>(obj);
+            SimCanvas *pc = dynamic_cast<SimCanvas*>(obj); if (!pc) return "False";   // stable build: not a canvas
             if (pc->isGfxDriver(argv[2]) == true) {
                return "True";
             } else {

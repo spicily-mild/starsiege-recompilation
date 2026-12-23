@@ -138,7 +138,7 @@ const char *InteriorPlugin::consoleCallback(CMDConsole*,int id,int argc,const ch
          if (argc == 4) {
             SimInterior* simInt = dynamic_cast<SimInterior*>(manager->findObject(argv[1]));
             if (simInt == NULL) {
-               console->printf(avar("Object %s does not exist, or is not an SimInterior", argv[1]));
+               console->printf("%s", avar("Object %s does not exist, or is not an SimInterior", argv[1]));
                return "False";
             }
             
@@ -147,7 +147,7 @@ const char *InteriorPlugin::consoleCallback(CMDConsole*,int id,int argc,const ch
 
             int lightId = simInt->getLightId(argv[2]);
             if (simInt->animateLight(lightId, loopCount) == false) {
-               console->printf(avar("Could not animate light: %s", argv[2]));
+               console->printf("%s", avar("Could not animate light: %s", argv[2]));
                return "False";
             }
          } else {
@@ -158,13 +158,13 @@ const char *InteriorPlugin::consoleCallback(CMDConsole*,int id,int argc,const ch
          if (argc == 3) {
             SimInterior* simInt = dynamic_cast<SimInterior*>(manager->findObject(argv[1]));
             if (simInt == NULL) {
-               console->printf(avar("Object %s does not exist, or is not an SimInterior", argv[1]));
+               console->printf("%s", avar("Object %s does not exist, or is not an SimInterior", argv[1]));
                return "False";
             }
             
             int lightId = simInt->getLightId(argv[2]);
             if (simInt->deanimateLight(lightId) == false) {
-               console->printf(avar("Could not stop light: %s", argv[2]));
+               console->printf("%s", avar("Could not stop light: %s", argv[2]));
                return "False";
             }
          } else {
@@ -175,13 +175,13 @@ const char *InteriorPlugin::consoleCallback(CMDConsole*,int id,int argc,const ch
          if (argc == 3) {
             SimInterior* simInt = dynamic_cast<SimInterior*>(manager->findObject(argv[1]));
             if (simInt == NULL) {
-               console->printf(avar("Object %s does not exist, or is not an SimInterior", argv[1]));
+               console->printf("%s", avar("Object %s does not exist, or is not an SimInterior", argv[1]));
                return "False";
             }
             
             int lightId = simInt->getLightId(argv[2]);
             if (simInt->resetLight(lightId) == false) {
-               console->printf(avar("Could not reset light: %s", argv[2]));
+               console->printf("%s", avar("Could not reset light: %s", argv[2]));
                return "False";
             }
          } else {

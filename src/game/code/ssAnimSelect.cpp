@@ -177,9 +177,24 @@ void Herc::applyPackedAnimationStatus( const SSPackedAnimStatus *rec )
    movementMode = ( rec->indices >> 4 ) & 0xf;
    nextMovementMode =   rec->indices        & 0xf;
 
-   animationThread->setStatus( rec->state, 1.0f, rec->position, rec->sequence,
-                            rec->transition, rec->forwardTransition,
-                            rec->backwardTransition );
+   // stable build: the record comes from the server's create packet.  setStatus indexes the shape's
+   // sequences by `sequence` without a test, and in a transition state uses the transition pointers;
+   // a stock server packs the thread's own state, so the sequence is in range and the state is one of the
+   // four States.  The transitions: getStatus packs a junk index for a pointer that is null, and a pending
+   // transition usually has only one of forward/backward set, so a junk index there is a normal stock record
+   // (setStatus skips it); only InTransition needs its own `transition`.  A record outside that leaves the
+   // thread on the sequence set above (stand) instead.
+   const TS::Shape &shape = animationThread->getShape();
+   bool valid = rec->sequence >= 0 && rec->sequence < shape.fSequences.size() &&
+                rec->state >= TS::ShapeInstance::Thread::Invalid &&
+                rec->state <= TS::ShapeInstance::Thread::InTransition;
+   if( valid && rec->state == TS::ShapeInstance::Thread::InTransition )
+      valid = rec->transition >= 0 && rec->transition < shape.fTransitions.size();
+   if( valid )
+      animationThread->setStatus( rec->state, 1.0f, rec->position, rec->sequence,
+                               rec->transition, rec->forwardTransition,
+                               rec->backwardTransition );
+#line 183
 
    threadTimeScale = rec->timeScale;
 }

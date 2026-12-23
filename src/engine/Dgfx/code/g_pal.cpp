@@ -397,7 +397,7 @@ Bool GFXPalette::read(const char *in_filename, DWORD in_flags)
 //================================================================
 Bool GFXPalette::read(StreamIO *in_stream, DWORD in_flags)
 {
-   DWORD type;
+   DWORD type = 0;
    in_stream->read(&type);
    if(type == FOURCC('R','I','F','F'))
    {
@@ -407,17 +407,29 @@ Bool GFXPalette::read(StreamIO *in_stream, DWORD in_flags)
    }
 
    AssertFatal(type == FOURCC('P','L','9','8'), "Error loading old version palette");
+   if(type != FOURCC('P','L','9','8'))
+      return FALSE;   // stable build: another kind of file; the assert is not compiled in
+#line 410
 
    delete [] remapBase;
    remapBase = NULL;
    remapTable = NULL;
 
+   numPalettes = shadeShift = hazeLevels = 0;   // stable build: a cut file leaves no chance values
+#line 415
    in_stream->read(&numPalettes);
    in_stream->read(&shadeShift);
    in_stream->read(&hazeLevels);
    in_stream->read(&hazeColor);
    in_stream->read(32, allowedColorMatches.begin());
 
+   // stable build: every held palette has 2 to 15 palettes, shade shift 0 to 4, 1 to 16 haze levels
+   if(numPalettes < 1 || numPalettes > MAX_MULTI_PALETTES || shadeShift < 0 || shadeShift > 8 || hazeLevels < 0 || hazeLevels > 64)
+   {
+      numPalettes = 0;
+      return FALSE;
+   }
+#line 421
    shadeLevels = 1 << shadeShift;
 
    DWORD remapTableSize = 0;

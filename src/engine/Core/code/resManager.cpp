@@ -14,6 +14,9 @@
 #include <stdio.h>
 #include "ResManager.h"
 #include "coreRes.h"
+#include <string.h>
+#include <console.h>   // stable build
+#line 17
 
 extern int gfxResTypes;
 int forcelink = gfxResTypes;
@@ -284,7 +287,9 @@ bool ResourceManager::addVolume(const char *volumeName)
 
    // now open the volume and add all its resources to the dictionary
    VolumeRStream vrs;
-   vrs.openVolume(buildPath(newVol->filePath, newVol->name));
+   if(!vrs.openVolume(buildPath(newVol->filePath, newVol->name)))
+      Console->printf("%s is damaged or no volume", newVol->name);   // stable build
+#line 252
 
    VolumeStream::VolumeItemVector::iterator i;
    for(i = vrs.volumeItems.begin(); i != vrs.volumeItems.end(); i++)
@@ -352,9 +357,12 @@ void ResourceManager::removeVolume(const char *volumeName)
                rwalk->flags = ResourceObject::Added;
                // review note (d): lockedData points into the view unmapped above; a later lock() would return it
                rwalk->lockedData = NULL;
+               // stable build: the detached object goes behind, not the next one (NULL after the last)
+#line 317
+               dictionary.pushBehind(rwalk, ResourceObject::File | ResourceObject::VolumeBlock);
 #line 317
                rwalk = rwalk->nextResource;
-               dictionary.pushBehind(rwalk, ResourceObject::File | ResourceObject::VolumeBlock);
+#line 319
             }
             else {
                rtemp = rwalk;

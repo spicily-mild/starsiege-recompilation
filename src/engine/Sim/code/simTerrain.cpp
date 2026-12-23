@@ -348,8 +348,8 @@ bool SimTerrain::load(const char *filename)
 bool SimTerrain::save(const char *volumeName)
 {
    FileName fn( volumeName );
-   FileName tedName( tedFile );
-   
+   FileName tedName( tedFile );   // stable build: all blocks are loaded before the volume or a name changes; without one nothing is touched
+   for( GridBlockList::iterator b = getGridFile()->getBlockList()->begin(); b != getGridFile()->getBlockList()->end(); b++ ) if( !getGridFile()->getBlockList()->findBlock( (*b)->blockId ) ) return false;
    // check for a change in the filename
    if( fn.getBase() != tedName.getBase() )
    {

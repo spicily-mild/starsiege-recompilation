@@ -80,6 +80,20 @@ public:
       bitNum += n << 3;
    }
 
+   // stable build: true when a length the packet gave (n bytes) can still be read; otherwise false, with the stream
+   // ended as skipBytes ends it for a length it refuses.  For allocations sized by the packet: nothing is allocated
+   // for a length the packet cannot hold.  Read side only.
+   bool checkBytesLeft(int n)
+   {
+      if(n < 0 || n > ((maxReadBitNum - bitNum) >> 3))
+      {
+         error = true;
+         bitNum = maxReadBitNum + 1;
+         return false;
+      }
+      return true;
+   }
+
 #line 69
    bool isFull() { return bitNum > (bufSize << 3); }
    bool isValid() { return !error; }

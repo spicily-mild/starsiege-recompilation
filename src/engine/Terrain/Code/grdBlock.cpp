@@ -1833,7 +1833,7 @@ void GridBlockList::clearHiresLightmaps()
    {
       if( !bool((*itr)->block))
          loadBlock(**itr);
-      (*itr)->block->getHRLMList()->clear();
+      if( bool((*itr)->block) ) (*itr)->block->getHRLMList()->clear();
    }
 }
 
@@ -1922,7 +1922,7 @@ void GridBlockList::loadBlock(GridBlockListElem& elem)
 {
   AssertFatal(resManager, "GridBlockList::loadBlock: no resManager");
   elem.block = resManager->load(makeBlockName(elem.blockId, fileName));
-  elem.block->setId( elem.blockId );
+  if( !bool( elem.block ) ) return; elem.block->setId( elem.blockId );   // stable build: a block that does not load
   elem.block->setNameId( elem.name ? elem.name : avar( "block-%d", elem.blockId ) );
 }	
 
@@ -1976,7 +1976,7 @@ bool GridBlockList::save()
       // make sure that the block resource is valid???
       AssertFatal( bool( elm.block ), avar( "GridBlockList::save: failed to get block '%s'.", blockName ) );
       
-      res &= elm.block->save( blockName, ioVol);
+      if( !bool( elm.block ) ) return false; res &= elm.block->save( blockName, ioVol);   // stable build: GridFile::save then keeps the old file
   	}
    return res;
 }	
@@ -2025,7 +2025,7 @@ void GridBlockList::enableHires(bool hires)
       if(!bool(elm.block))
          loadBlock(elm);
     
-      elm.block->enableHires(hires);     
+      if( bool( elm.block ) ) elm.block->enableHires(hires);     
    }
    
    // set the var

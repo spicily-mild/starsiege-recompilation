@@ -135,7 +135,7 @@ void GuiIRCView::enable(bool fEnable)
 {
    fEnabled = fEnable;
 }
-
+static bool ircTextSafe(const char *p) { if (strlen(p) > 200) return false; for (; *p; p++) if (*p == '"' || *p == '\\' || (unsigned char) *p < ' ') return false; return true; }   // stable build: text of another person that goes inside a script string and a 256-byte field
 //@WRITTEN 0x004c62b0 SimGui::GuiIRCView::parseEmbeddedCmds
 void GuiIRCView::parseEmbeddedCmds(GuiIRCActiveTextFormat *msg, const char *lpszMsg)
 {
@@ -164,7 +164,7 @@ void GuiIRCView::parseEmbeddedCmds(GuiIRCActiveTextFormat *msg, const char *lpsz
          strcpy(lpszDup, lpszMsg);
 
          // Truncate at end of hypertext
-         *lpszEnd = '\0';
+         *lpszEnd = '\0'; if (!ircTextSafe(lpszStart)) { delete [] lpszDup; return; }   // stable build
 
          //if there is no "http://" prior to "www." insert it...
          if (strnicmp(lpszStart, "http://", 7))
@@ -229,7 +229,7 @@ void GuiIRCView::parseEmbeddedCmds(GuiIRCActiveTextFormat *msg, const char *lpsz
             strcpy(lpszDup, lpszMsg);
 
             // Terminate string at token and find port delimiter
-            *lpszEnd = '\0';
+            *lpszEnd = '\0'; if (!ircTextSafe(lpszStart)) { delete [] lpszDup; return; }   // stable build
 
             // See if a port was specified
             if ((lpszPort = strchr(lpszStart, ':')) != NULL)

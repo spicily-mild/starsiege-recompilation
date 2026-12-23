@@ -203,7 +203,7 @@ void SimLight::inspectRead(Inspect *inspector)
    setAmbientIntensity(tempColor);
 
    Int32 currType;
-   inspector->read(IDITG_SIMLT_TYPE, &tempBool, "IDITG_SIMLT_TYPE_*", currType);
+   inspector->read(IDITG_SIMLT_TYPE, &tempBool, (Inspect::IString) 0, currType);
 	switch (currType) {
 		case IDITG_SIMLT_TYPE_POINT:
 	      setType(TS::Light::LightPoint);

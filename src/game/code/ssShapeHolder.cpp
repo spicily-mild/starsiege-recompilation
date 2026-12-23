@@ -19,6 +19,9 @@
 #include <ssShapeInstance.h>
 #include <ssDamageMaterials.h>
 #include <damage.h>
+#include <gfxRes.h>                  // stable build: ResourceTypeGFXBitmap
+#include <console.h>
+#line 22
 
 
 //---------------------------------------------------------------------------------------------
@@ -173,6 +176,31 @@ void ESShapeInstance::buildMaterialWildcard( const char *name )
       skinTextureWildcard[ 0 ] = 0;
 }
 
+// stable build: the name comes from other players.  A shape (.dts) or another file that is no picture was put into the
+// material as one, which made the vehicle invisible.  One console line per name, for the first 32 names.
+static bool skinIsPicture( const char *name, ResourceManager *rm )
+{
+   ResourceObject *file = rm->find( name );
+   if( file && dynamic_cast<ResourceTypeGFXBitmap *>( file->type ) )
+   {
+      Resource<GFXBitmap> bitmap( rm->load( name, true ) );
+      if( bitmap.operator bool() )
+         return true;
+   }
+   static char told[ 32 ][ TS::Material::MapFilenameMaxV2 ];
+   static Int32 toldCount = 0;
+   Int32 i;
+   for( i = 0; i < toldCount && stricmp( told[ i ], name ); i++ )
+      ;
+   if( i == toldCount && toldCount < 32 )
+   {
+      strcpy( told[ toldCount++ ], name );
+      Console->printf( "Skin \"%s\" is not a picture, the stock skin is shown", name );
+   }
+   return false;
+}
+
+#line 176
 //@WRITTEN 0x004be354 ESShapeInstance::loadSkinMaterials
 bool ESShapeInstance::loadSkinMaterials( const char *name, ResourceManager *rm )
 {
@@ -201,6 +229,12 @@ bool ESShapeInstance::loadSkinMaterials( const char *name, ResourceManager *rm )
       return false;
    if( !rm->findFile( name ) )
       return false;
+   if( !skinIsPicture( name, rm ) )                      // stable build
+   {
+      loadSkinMaterials( 0, rm );
+      return false;
+   }
+#line 204
 
    skinMaterialList.unload();
    for( i = 0; i < count; ++i )

@@ -95,7 +95,7 @@ void * AbstractTaggedClass::create( const char *className )
 {
    // search for registered class with this name and, if found
    // use it to create the object:
-
+   if( strlen( className ) > 100 ) return 0;   // stable build: no class has so long a name
    char mangledName[AbstractClass::MaxNameSize];
    convertClassName( className, mangledName );
    for( const AbstractTaggedClass *cur = head; cur; cur = cur->next )

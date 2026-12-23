@@ -426,6 +426,13 @@ bool ESMain::startGame()
    // registerPrefVariables runs after client focus and before console.cs.
    registerPreferences();
 
+   // stable build: on a dedicated server ("-s file" on the command line, read as console.cs reads it) the console's
+   // scroll-back buffer is off: only the GUI console reads it, and a dedicated server has none.  Set before
+   // console.cs, so that a script or the host's server file can turn it on again (true = stock).
+   if( GWMain::processedCmdLine.size() >= 2 && !strcmp( GWMain::processedCmdLine[ 0 ], "-s" ) )
+      game->setBoolVariable( "$Console::logBufferEnabled", false );
+
+#line 429
    // Scripts.vol holds console.cs itself.
    SimVolume *scriptsVolume = new SimVolume;
    manager->addObject( scriptsVolume );

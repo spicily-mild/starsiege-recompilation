@@ -162,7 +162,7 @@ SimCanvas::surfaceChanged()
    if (console != NULL) {
       float gammaValue = console->getFloatVariable("pref::Display::gammaValue", 1.0f);
       AssertFatal(getSurface() != NULL, "No surface to set gammaValue");
-      getSurface()->setGamma(gammaValue);
+      if (getSurface()) getSurface()->setGamma(gammaValue);   // stable build: the device may have made none
    }
    AssertWarn(console != NULL, "Could not set canvas gamma value...");
 }

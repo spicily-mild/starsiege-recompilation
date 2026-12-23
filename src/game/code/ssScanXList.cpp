@@ -98,6 +98,11 @@ Int32 GuiScanXList::getActionRowResourceTag()
 {
    if( gSsScanXEntries.empty() )
       return 0;
+   // Stable build: with no entry dated up to the campaign's date the list shows nothing and no row is selected (-1, or
+   // 0 after a click or a key): the entry in front of the first was read, or one still to come.
+   if( m_selectedRow < 0 || m_selectedRow >= m_endRow || m_selectedRow >= gSsScanXEntries.size() )
+#line 100
+      return 0;
    switch( gSsScanXEntries[ m_selectedRow ]->type )
    {
       case SCANX_TYPE_ICON_1:   return IDSMK_SCANX_TERRAN;

@@ -1585,7 +1585,10 @@ void FearMissionEditor::saveInfo( SimObject * obj, bool allowRecurse )
    }
    
    TMat3F info;
-   if( getTransform( obj, info ) );
+   // stable build: stock had a stray ';' after this test, so an object that answers no
+   //  transform query was recorded with an uninitialised matrix and sent it on undo
+   if( getTransform( obj, info ) )
+#line 1579
    {
       InfoEntry entry;
       entry.mTmat = info;

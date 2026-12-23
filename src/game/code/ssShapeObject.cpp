@@ -1377,25 +1377,25 @@ void StaticShape::inspectRead( Inspect *insp )
    insp->readDivider();
    insp->read( IDITG_BLAST, m_blastDamage );
 
-   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, "IDDTS_EXP*", m_explosionEffectTags[ 0 ] );
+   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, (Inspect::IString) 0, m_explosionEffectTags[ 0 ] );
    insp->read( IDITG_EXPOFFSET, m_pointA0 );
    insp->read( IDITG_EXPTIME, m_floatsA[ 0 ] );
-   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, "IDDTS_EXP*", m_explosionEffectTags[ 1 ] );
+   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, (Inspect::IString) 0, m_explosionEffectTags[ 1 ] );
    insp->read( IDITG_EXPOFFSET, m_pointA1 );
    insp->read( IDITG_EXPTIME, m_floatsA[ 1 ] );
-   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, "IDDTS_EXP*", m_explosionEffectTags[ 2 ] );
+   insp->read( IDITG_SSP_EXPLOSIONTAG, &listDefines, (Inspect::IString) 0, m_explosionEffectTags[ 2 ] );
    insp->read( IDITG_EXPOFFSET, m_pointA2 );
    insp->read( IDITG_EXPTIME, m_floatsA[ 2 ] );
    insp->readDivider();
 
-   insp->read( IDITG_FIRETAG, &listDefines, "IDDTS_FLAME*", m_fireEffectTags[ 0 ] );
+   insp->read( IDITG_FIRETAG, &listDefines, (Inspect::IString) 0, m_fireEffectTags[ 0 ] );
    insp->read( IDITG_FIREOFFSET, m_fireOffset0 );
    insp->read( IDITG_FIREDURATION, m_fireDurations[ 0 ] );
-   insp->read( IDITG_FIRETAG, &listDefines, "IDDTS_FLAME*", m_fireEffectTags[ 1 ] );
+   insp->read( IDITG_FIRETAG, &listDefines, (Inspect::IString) 0, m_fireEffectTags[ 1 ] );
    insp->read( IDITG_FIREOFFSET, m_fireOffset1 );
    insp->read( IDITG_FIREDURATION, m_fireDurations[ 1 ] );
    insp->read( IDITG_FIRETIME, m_fireMessageDelays[ 0 ] );
-   insp->read( IDITG_FIRETAG, &listDefines, "IDDTS_FLAME*", m_fireEffectTags[ 2 ] );
+   insp->read( IDITG_FIRETAG, &listDefines, (Inspect::IString) 0, m_fireEffectTags[ 2 ] );
    insp->read( IDITG_FIREOFFSET, m_fireOffset2 );
    insp->read( IDITG_FIREDURATION, m_fireDurations[ 2 ] );
    insp->read( IDITG_FIRETIME, m_fireMessageDelays[ 1 ] );
@@ -2058,7 +2058,7 @@ void StaticShape::unpackUpdate( Net::GhostManager *gm, BitStream *stream )
       {
          Int32 len;
          stream->read( &len );
-         if( len > 0 )
+         if( len > 0 && stream->checkBytesLeft( len ) )   // stable build: a length the packet holds
          {
             delete [] displayNameText;
             displayNameText = new char[ len + 1 ];
@@ -2073,7 +2073,7 @@ void StaticShape::unpackUpdate( Net::GhostManager *gm, BitStream *stream )
       {
          Int32 len;
          stream->read( &len );
-         if( len > 0 )
+         if( len > 0 && stream->checkBytesLeft( len ) )   // stable build: a length the packet holds
          {
             delete [] preferredDisplayNameText;
             preferredDisplayNameText = new char[ len + 1 ];

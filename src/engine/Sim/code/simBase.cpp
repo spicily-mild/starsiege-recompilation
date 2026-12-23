@@ -1086,7 +1086,7 @@ SimObject* SimGroup::findObject(const char* name)
 
    for(;;)
    {
-      char c = *name++;
+      char c = *name++; if(walk == buffer + 255 && c && !isGroupSeperator(c)) return NULL;   // stable build: no object has so long a name
       if(isGroupSeperator(c))
       {
          obj = NULL;

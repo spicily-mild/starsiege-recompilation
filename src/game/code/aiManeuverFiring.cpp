@@ -255,10 +255,11 @@ void SSAiTaskOwner::clearTaskTargetAndPushPrevious()
 // dropped it whenever the task let go of its target, even while trackedTarget still pointed there, so the
 // vehicle was no longer told when that object was deleted. The task now drops the link only when the
 // vehicle does not track the object; Vehicle::setTrackedTarget does the same for the task's target.
+// stable build: this covers every slot sharing the link (Vehicle::releaseNotifyRef: trackedTarget,
+// the nav marker, a Flyer's nav slots), not only trackedTarget.
 static void ssAiReleaseTargetNotify( Vehicle *owner, Vehicle *target )
 {
-   if( (SimObject *) target != owner->getTrackedTarget() )
-      owner->clearNotify( target );
+   owner->releaseNotifyRef( (SimObject *) target, Vehicle::NotifyRefTask );
 }
 
 #line 251
@@ -330,6 +331,15 @@ void SSAiTaskOwner::setTaskTargetMode( Int32 mode )
    }
 }
 
+// stable build: $AI::formationModeFix (1 = on, 0 = 1.004). The only caller is alignToTerrainHeading,
+// when a formation follower comes back from the cheap out-of-scope placement (ssMissionLoco.cpp,
+// ssTankLoco.cpp). If its AI was frozen inside the approach turn (mode AimHeading, the real mode
+// parked in pendingMode, computeApproachHeadingForState), pendingMode was dropped here and the
+// follower stayed in AimHeading with task none for good: the root only refreshes the formation goal
+// and restarts the task in AimObject (setTaskTargetAndStamp). The parked mode is put back first.
+Int32 gSSAiFormationModeFix = 1;
+
+#line 319
 void SSAiTaskOwner::clearTaskTargetFields()
 {
    SSAiTaskOwner *task = this;
@@ -337,6 +347,9 @@ void SSAiTaskOwner::clearTaskTargetFields()
    task->throttle             = 0.0f;
    task->nav.useAltGoal               = 0;
    task->stamps.reverse                  = 0;
+   if( gSSAiFormationModeFix && task->stamps.pendingMode != AimNone )
+      task->stamps.mode = task->stamps.pendingMode;
+#line 326
    task->stamps.pendingMode              = AimNone;
 }
 

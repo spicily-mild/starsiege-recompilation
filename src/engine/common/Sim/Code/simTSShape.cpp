@@ -616,15 +616,22 @@ SimTSShape::unpackUpdate(Net::GhostManager* gm,
    if (shapeChanged == true) {         // Filenames changed...
       int strLen;
       
+      // stable build: a length the packet holds, and the names end inside their buffers (the sender's length
+      // counts the terminator, so a stock name reads as before)
+#line 619
       stream->read(&strLen);
-      if (strLen != 0) {
+      if (strLen != 0 && stream->checkBytesLeft(strLen)) {
          shapeName = new char[strLen];
          stream->read(strLen, shapeName);
+         shapeName[strLen - 1] = '\0';
+#line 623
       }
       stream->read(&strLen);
-      if (strLen != 0) {
+      if (strLen != 0 && stream->checkBytesLeft(strLen)) {
          hulkName = new char[strLen];
          stream->read(strLen, hulkName);
+         hulkName[strLen - 1] = '\0';
+#line 628
       }
    }
 

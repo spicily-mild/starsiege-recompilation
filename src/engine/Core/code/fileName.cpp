@@ -35,7 +35,7 @@ String FileName::getBase()
       pos--;
       
    char buf[ FILENAME_MAX_LENGTH ];
-   sprintf( buf, pos + 1 );
+   strcpy( buf, pos + 1 );   // stable build: not as a format
    
    char * end = buf + strlen( buf );
    while( ( end >= buf ) && ( *end != '.' ) )
@@ -80,7 +80,7 @@ String FileName::getPath()
    AssertFatal( ( strlen( str ) < FILENAME_MAX_LENGTH ), "Filename too long." );
 
    char buf[ FILENAME_MAX_LENGTH ];
-   sprintf( buf, str );
+   strcpy( buf, str );
    
    char * pos = buf + strlen( buf );
    while( ( pos >= buf ) && ( *pos != '\\' ) && ( *pos != ':' ) && ( *pos != '/' ) )

@@ -210,11 +210,14 @@ Persistent::Base::Error Control::read( StreamIO &sio, int version, int user)
 Control* Control::load(SimManager *manager, const char *name)
 {
    Persistent::Base::Error err;
+   // stable build: the file may hold another object than a control
+   Persistent::Base *base = NULL;
+#line 213
    Control *control = NULL;
    if (manager)
    {
-      control = (Control*)Persistent::Base::fileLoad(name, &err);
-      if (!control)
+      base = Persistent::Base::fileLoad(name, &err);
+      if (!base)
       {
          ResourceManager *rm = SimResource::get(manager);
          if (rm)
@@ -223,15 +226,15 @@ Control* Control::load(SimManager *manager, const char *name)
             if (data)
             {
                MemRWStream sio(rm->getSize(name), data);
-               control = (Control*)Persistent::Base::load(sio, &err);
+               base = Persistent::Base::load(sio, &err);
             }
          }
       }
-      if (err != Persistent::Base::Ok)
-      {
-         delete control;
-         control = NULL;   
-      }
+      if (err == Persistent::Base::Ok)
+         control = dynamic_cast<Control*>(base);
+      if (control == NULL)
+         delete base;
+#line 235
    }
    return (control);
 }   

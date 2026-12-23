@@ -230,11 +230,25 @@ void Herc::unpackUpdate( Net::GhostManager *gm, BitStream *bs )
 {
    updateAgeTimer.reset();
    Parent::unpackUpdate( gm, bs );
+   if( Net::getLastError()[0] )     // stable build: Vehicle refused the create (unknown definition): the rest is not read
+      return;
+#line 233
 
    if( manager == 0 )
    {
       packedStatusValid = 1;
       bs->read( sizeof( packedStatus ), &packedStatus );
+      // stable build: the three movement-mode nibbles index ssHercMovementModes (two per mode) and
+      // modeInverseRate; a stock server packs only the modes MoveWalk..MoveLanded.  A record with any
+      // other mode is an invalid packet (the sequence and transitions are held in applyPackedAnimationStatus).
+      if( ( ( packedStatus.indices >> 8 ) & 0xf ) > MoveLanded ||
+          ( ( packedStatus.indices >> 4 ) & 0xf ) > MoveLanded ||
+          (   packedStatus.indices        & 0xf ) > MoveLanded )
+      {
+         Net::setLastError( "Invalid packet." );
+         return;
+      }
+#line 238
       if( isLocallyOwned() )
          snapshotHeading = dequantHeading( bs->readInt( 16 ) );
       if( isLocallyOwned() )
@@ -478,7 +492,7 @@ bool Herc::processArguments( int argc, const char **argv )
    }
 
    VehicleDefinition *def = (VehicleDefinition *) findGlobalRecordByKey( atoi( argv[ 0 ] ) );
-
+   if( !def ) return false;   // stable build: no such vehicle
    Int32            i;
    SSMountTypeList  list;
    list.bytes[ 0 ] = def->hardPoints.size();

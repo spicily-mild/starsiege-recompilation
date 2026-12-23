@@ -89,8 +89,14 @@ const char *TerrainPlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
                terr = dynamic_cast<SimTerrain *>(obj);
             if(terr)
             {
+               // stable build: "True" when the volume was written (ME::Save tests it;
+               //  stock returned nothing), and a failure says so instead of the usage line
+#line 92
                if(terr->save(argv[2]))
-                  break;
+                  return "True";
+               console->printf("saveTerrain: failed to write the terrain to '%s' (file write protected, in use or disk full?); the old file is kept", argv[2]);
+               break;
+#line 94
             }
          }
 			console->printf("saveTerrain: objectName volumeName");

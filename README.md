@@ -8,13 +8,14 @@ with old installs, servers and players. Later it should also run on systems othe
 [starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation). That project rebuilds the exe of 1999 byte for byte;
 this one takes its finished code and makes a game to play from it. [Where this comes from](#where-this-comes-from) says who did what.
 
-**You are on the branch `stable`:** the Clang build of 1.004 with repairs of crashes, freezes, hangs, memory leaks and bad or hostile
-network packets. Stock 1.004 has all of these faults. The gameplay is not changed.
-[port/notes/STABILITY_FIXES.md](port/notes/STABILITY_FIXES.md) lists every kind of repair and the few deliberate changes.
+**You are on the branch `stable`:** the 1.004 game with its bugs repaired. Not only crashes, freezes, leaks and bad network packets, but
+ordinary bugs too: bans that do not hold, terrain edits lost at a save, an option that did nothing. Stock 1.004 has all of these
+faults. There are no new features, and no balance change is meant. What you may notice is [listed below](#what-changes).
 
-**Does it run?** The Clang build does: the game reaches its menus, joins a stock 1.004 server and spawns, and a dedicated server
-without a window prints the same console log as stock 1.004. Not compared in full: the computer pilots over long games, and sound.
-The list of repairs does not say for each one whether it was tried in play.
+**Does it run?** In tests, yes: it joins a stock 1.004 server, plays, changes the map and leaves; a stock 1.004 client joins and plays on its
+server; saved games go both ways; 24 maps ran on a dedicated server. **Nobody has played this version yet.** The tests had no real screen or
+graphics card, so nobody has seen the graphics changes, and the mission editor was not opened.
+[The list of repairs](port/notes/STABILITY_FIXES.md#what-was-tested) says what was tried and what was only read.
 
 **Is there an exe to download?** Not on this page. It holds source code, so for now you, or someone you know, must build it. That
 is done on Linux; the game it makes is for Windows.
@@ -23,18 +24,36 @@ is done on Linux; the game it makes is for Windows.
 
 **Is it safe for my old install?** The build makes a new file, `Starsiege_1004_clang.exe`. You put it beside your old exe and replace
 nothing. It uses the same settings and saved games as the old exe, so make a copy of the game folder first. To go back, start the
-old exe.
+old exe. A server also writes its bans to a new file, `banlist.txt`, and the mission editor keeps the old file of a save as `.bak`.
 
-**Does it play with others?** It is made to talk to stock 1.004 servers and players. It has joined a stock 1.004 server.
+**Does it play with others?** Yes, with stock 1.004 servers and players: both ways were tried, and the network packets are unchanged.
 
 **What does not work?** Nova's `mem.dll` (memstar) and other patches made for the addresses inside the 1.004 exe do not work with it.
+
+## What changes
+
+**For a player:**
+- **VSync:** the option "Sync with monitor refresh" now works under OpenGL, and it is on unless you switch it off.
+- **Depth buffer:** 24 bits in place of 16 under OpenGL, so that distant buildings are no longer cut off on AMD and Mesa drivers.
+- **Resolutions:** the OpenGL list has all sizes of your screen. If Windows enlarges your desktop, the small game window looks smaller than before.
+- **Keys:** the collision detail key works; Ctrl-E and Ctrl-F keep what you put on them.
+- **Recordings** made on a 1.004 server play back.
+
+**For a server owner:**
+- **Telnet needs a password.** With an empty `$TelnetPassword` nobody can log in. After 8 wrong tries an address must wait 60 seconds.
+- **Bans hold.** They go by address without the port and stay in `banlist.txt` over a restart. Everybody behind one address is banned
+  together. To lift a ban, stop the server, take the line out of the file, and start it again.
+- **Chat** shows the true sender.
+
+[port/notes/STABILITY_FIXES.md](port/notes/STABILITY_FIXES.md) has every change you can notice, the switches that bring the 1.004 behaviour
+back, the kinds of repairs, and the faults that are still there.
 
 ## The three branches
 
 | Branch | What it is | For whom |
 |---|---|---|
 | [main](https://github.com/spicily-mild/starsiege-recompilation/tree/main) | Starsiege 1.004 built with Clang, meant to behave as 1.004 does. No game bug is repaired on purpose. | you want the plain 1.004 game from a modern compiler, or a base for your own work |
-| [stable](https://github.com/spicily-mild/starsiege-recompilation/tree/stable) | `main` plus repairs of crashes, freezes, leaks and bad network packets. No gameplay change. | you want to play or run a server with the Clang build |
+| [stable](https://github.com/spicily-mild/starsiege-recompilation/tree/stable) | `main` with the bugs of 1.004 repaired: crashes, freezes, bad network packets, and ordinary bugs such as bans that do not hold. No new features. | you want to play or run a server with the Clang build |
 | [d3d5](https://github.com/spicily-mild/starsiege-recompilation/tree/d3d5) | The original 1.004 game with one thing added: Direct3D 5 drawing. Built with Borland C++, nothing of the Clang work in it. | you have the SSPDEV 26-29 community install and want Direct3D |
 
 ## Build it
@@ -68,7 +87,7 @@ work of [leechristensen](https://github.com/leechristensen): C++ that Borland's 
 (tag `v1.004`). Without it there would be nothing here to build. **All credit for that source and for `ssm` goes to that project.**
 
 - **Taken from them:** `src/`, `ssm/`, `bin/`, `scripts/`, `builds/`, `state/`, and the data files that `ssm` and its tests read.
-- **Changed or added here:** `port/` is ours. In `src/`, about 270 files were changed for
+- **Changed or added here:** `port/` is ours. In `src/`, about 330 files were changed for
   Clang and for the repairs; also one line of `ssm.json` and a few of `ssm/link.py`. Because of the repairs a
   Borland build of this branch is no longer the community's 1.004 exe (`Starsiege_1004_ssp.exe`) byte for byte; on `main` it is.
 - **Downloaded by the build:** six engine libraries, which leechristensen compiled from

@@ -30,6 +30,9 @@
 #include "simGame.h"
 #include <ssVehicleClass.h>
 #include <joinDelegate.h>
+#include <time.h>          // stable build: the ban list's wall clock
+#include <limits.h>        // stable build: LONG_MAX for the ban file's expiry
+#line 33
 
 extern VectorPtr<VehicleDefinition *> gSsVehicleDefinitions;
 
@@ -181,6 +184,188 @@ bool ESCSDelegate::processArguments(int argc, const char **argv)
    return false;
 }
 
+// ---- stable build: bans that hold ----------------------------------------------------------------------------
+// $Server::banByPort (default false): true matches a ban on the whole transport address 'IP:a.b.c.d:port' as stock
+// did; false matches it on the address without the port, since a client's source port changes when it restarts.
+// $Server::banPersist (default true): bans are kept in banlist.txt in the game folder, one line per ban,
+// "<expiry, wall clock seconds since 1970> <address>", and their expiry runs on the wall clock, so a ban outlives a
+// server restart and a mission change; false is stock: memory only, expiry on the server's sim time.
+// Both are read when the ban list is first used; banPersist is latched then (the clock must not change under it).
+// To lift a ban early: stop the server, take the line out of banlist.txt, start the server.
+static int   gBanPersist   = -1;      // -1 not yet read
+static long  gBanClockBase = 0;       // wall clock second the ban clock counts from (keeps the float expiry exact)
+static const char *gBanFileName = "banlist.txt";
+
+static void banLoad();
+
+static bool banPersistOn(SimManager *manager)
+{
+   if(gBanPersist < 0)
+   {
+      gBanPersist = Console->getBoolVariable("$Server::banPersist", true) ? 1 : 0;
+      gBanClockBase = long(time(NULL));
+      if(gBanPersist)
+         banLoad();
+   }
+   return gBanPersist != 0;
+}
+
+static float banClockNow(SimManager *manager)
+{
+   if(!banPersistOn(manager))
+      return manager->getCurrentTime();
+   return float(long(time(NULL)) - gBanClockBase);
+}
+
+// Copies the address without its port for an 'IP:a.b.c.d:port' address; any other address whole.  Bounded.
+static void banHostPart(const char *address, char *out, int outSize)
+{
+   strncpy(out, address ? address : "", outSize - 1);
+   out[outSize - 1] = 0;
+   if(!strnicmp(out, "IP:", 3))
+   {
+      char *colon = strrchr(out + 3, ':');
+      if(colon)
+         *colon = 0;
+   }
+}
+
+static bool banAddressMatch(const char *banned, const char *address)
+{
+   if(Console->getBoolVariable("$Server::banByPort", false))
+      return !stricmp(banned, address);
+   char a[128], b[128];
+   banHostPart(banned, a, sizeof(a));
+   banHostPart(address, b, sizeof(b));
+   return !stricmp(a, b);
+}
+
+static bool banLookup(const char *address, float *expiry)
+{
+   for(int i = 0; i < gSsTimedStrings.size(); i++)
+      if(banAddressMatch(gSsTimedStrings[i].name, address))
+      {
+         *expiry = gSsTimedStrings[i].expiry;
+         return true;
+      }
+   return false;
+}
+
+// expireTimedStringEntries that says whether it removed anything (so the file is written only then).
+static bool banExpire(float now)
+{
+   int before = gSsTimedStrings.size();
+   expireTimedStringEntries(now);
+   return gSsTimedStrings.size() != before;
+}
+
+static void banSave(SimManager *manager)
+{
+   if(!banPersistOn(manager))
+      return;
+   FILE *file = fopen(gBanFileName, "w");
+   if(!file)
+   {
+      Console->printf("Ban: cannot write %s", gBanFileName);
+      return;
+   }
+   long nowWall = long(time(NULL));
+   float now = banClockNow(manager);
+   for(int i = 0; i < gSsTimedStrings.size(); i++)
+   {
+      // stable build: the integer wall-clock expiry is written as it was read or set; the float ban clock rounds
+      // an expiry months away to several seconds, which drifted on every load and save.
+      long expiryWall = gSsTimedStrings[i].expiryWall;
+      if(!expiryWall)
+         expiryWall = nowWall + long(gSsTimedStrings[i].expiry - now);
+      fprintf(file, "%ld %.127s\n", expiryWall, gSsTimedStrings[i].name);
+   }
+   fclose(file);
+}
+
+// Adds a ban on the wall clock: the float ban clock for the stock checks, the exact integer for the file.
+static void banAddWall(const char *address, long expiryWall)
+{
+   addTimedString(address, float(expiryWall - gBanClockBase));
+   gSsTimedStrings[gSsTimedStrings.size() - 1].expiryWall = expiryWall;
+}
+
+// Reads the leading expiry of a banlist.txt line: optional spaces and sign, then digits.  Returns the characters
+// used (0: no number); a value that does not fit a 32-bit long is clamped to the long range (sscanf's %ld gives an
+// undefined value for such a number).
+static int banReadExpiry(const char *line, long *value)
+{
+   const char *p = line;
+   while(*p == ' ' || *p == '\t')
+      p++;
+   bool negative = false;
+   if(*p == '-' || *p == '+')
+      negative = *p++ == '-';
+   if(*p < '0' || *p > '9')
+      return 0;
+   double v = 0;
+   while(*p >= '0' && *p <= '9')
+      v = v * 10.0 + (*p++ - '0');
+   if(negative)
+      v = -v;
+   *value = v > double(LONG_MAX) ? LONG_MAX : v < double(LONG_MIN) ? LONG_MIN : long(v);
+   return int(p - line);
+}
+
+// Reads banlist.txt with bounded lines; a damaged file (a line too long, no number, no address) is ignored whole
+// with a log line, and the bans read before it are dropped again.
+static void banLoad()
+{
+   FILE *file = fopen(gBanFileName, "r");
+   if(!file)
+      return;
+   int first = gSsTimedStrings.size();
+   long nowWall = long(time(NULL));
+   char line[256];
+   int lineNo = 0;
+   bool damaged = false;
+   while(fgets(line, sizeof(line), file))
+   {
+      lineNo++;
+      int len = strlen(line);
+      if(len == sizeof(line) - 1 && line[len - 1] != '\n' && !feof(file))
+      {
+         damaged = true;
+         break;
+      }
+      while(len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r' || line[len - 1] == ' '))
+         line[--len] = 0;
+      if(!len)
+         continue;
+      long expiryWall;
+      char address[128];
+      int used = banReadExpiry(line, &expiryWall);
+      if(!used || sscanf(line + used, "%127s", address) != 1)
+      {
+         damaged = true;
+         break;
+      }
+      if(expiryWall <= nowWall)
+         continue;
+      // an expiry past the 32-bit clock (a hand-written "permanent" ban) is kept, at the latest second the file's
+      // clock holds (January 2038)
+      banAddWall(address, expiryWall);
+   }
+   fclose(file);
+   if(damaged)
+   {
+      for(int i = gSsTimedStrings.size() - 1; i >= first; i--)
+      {
+         delete[] gSsTimedStrings[i].name;
+         gSsTimedStrings.erase(i);
+      }
+      Console->printf("Ban: %s damaged at line %d, ignored", gBanFileName, lineNo);
+      return;
+   }
+}
+// ---- end of the bans ------------------------------------------------------------------------------------------
+
+#line 182
 //@WRITTEN 0x0045dca4 buildConnectRejectReason
 void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
 {
@@ -190,11 +375,16 @@ void ESCSDelegate::onConnectionRequested(DNet::VC *vc, BYTE *data, int datalen)
    if(!reason)
    {
       float expiry;
-      expireTimedStringEntries(manager->getCurrentTime());
-      if(lookupNamedCodeNoCase(vc->getAddressString(), &expiry))
+      // stable build: the ban list is matched by banLookup (by address without the port unless
+      // $Server::banByPort; loaded from banlist.txt once unless $Server::banPersist is false).
+      float now = banClockNow(manager);
+      if(banExpire(now))
+         banSave(manager);
+      if(banLookup(vc->getAddressString() ? vc->getAddressString() : "", &expiry))
+#line 193
       {
          char message[256];
-         int minutes = int((expiry - manager->getCurrentTime()) / 60);
+         int minutes = int((expiry - now) / 60);
          sprintf(message, "You have been banned from this server for %d minutes.", minutes + 1);
          reason = stringTable.insert(message, false);
       }
@@ -372,6 +562,16 @@ bool ESCSDelegate::playDemo(const char *fileName)
    // The original override prepares the shell before the base creates the playback stream.  The
    // ordering is visible: the canvas receives IDGUI_LOADING and renders it once before any demo
    // packet is read.
+   // stable build: a recording that still plays ends here, without a word: its clients shared their ids with the
+   // new one's, and it read on beside it.  As simDisconnect does; endPlayback() would also call GoToShellRes and open the recordings screen.
+   if( SimSet *streams = dynamic_cast<SimSet *>( manager->findObject( PacketStreamSetId ) ) )
+      for( SimSet::iterator i = streams->begin(); i != streams->end(); i++ )
+      {
+         Net::PacketStream *old = dynamic_cast<Net::PacketStream *>( *i );
+         if( old && !old->isDeleted() && old->getStreamMode() == Net::PacketStream::PlaybackMode )
+            old->deleteObject();   // only marked here, taken away after this event
+      }
+#line 358
    Console->evaluate( "cdAudioStop();", true, 0, 0 );
    SimGui::Canvas *canvas =
       static_cast<SimGui::Canvas *>( manager->findObject( "simCanvas" ) );
@@ -383,6 +583,20 @@ bool ESCSDelegate::playDemo(const char *fileName)
 
    if( !Parent::playDemo( fileName ) )
       return false;
+
+#if STARSIEGE_VERSION >= 1004
+   // stable build: the protocol version a recording is read with until its own
+   // version record (written since this build) says otherwise.  Files from 1.000-1.003 and from a 1.004
+   // client on a 1.003 server need 0 (stock 1.004's behaviour, the default); a file a stock 1.004 client
+   // recorded on a 1.004 server needs 4: `$playRecordingVersion = 4;` before playing it.
+   {
+      const int assumed = Console->getIntVariable( "$playRecordingVersion", 0 );
+      Net::GhostManager *ghosts = (Net::GhostManager *) manager->findObject( GhostManagerId );
+      if( ghosts )
+         ghosts->setRemoteVersion( assumed > 0 ? assumed : 0 );
+   }
+#endif
+#line 369
 
    ( (ActionCoordinator *) manager->findObject( ActionCoordinatorId ) )->activate();
    return true;
@@ -682,6 +896,12 @@ void ESCSDelegate::onConnectionAccepted(DNet::VC *vc, BYTE *data, int datalen)
       bs.read(&serverVersion);
    Console->printf("Accept: Server Version 1.00%d detected", serverVersion);
    ghostManager->setRemoteVersion(serverVersion);
+   // stable build: a recording also notes the version the server's packets come in.
+   // Stock 1.004 wrote none, and its playback read every file as version 0, so a recording made on a 1.004
+   // server did not play back.  Written before any packet is
+   // recorded; stock players skip the record (FearPlayerPSC.cpp RecorderTagNetVersion).
+   ( (PlayerPacketStreamClient *) manager->findObject( PlayerPSCId ) )->recordNetVersion( serverVersion );
+#line 649
 #endif
 
    // reset the playerManager
@@ -954,8 +1174,8 @@ void ESCSDelegate::onConnectionRejected(DNet::VC *vc, BYTE *data, int datalen)
    SimGui::Canvas *canvas = static_cast<SimGui::Canvas *>( manager->findObject( "simCanvas" ) );
    Console->evaluate( "GoToShellRes();", false, 0, 0 );
    Console->evaluate( Console->getVariable( "Gui::OnErrScreen" ), false, 0, 0 );
-   char buf[ 256 ];
-   sprintf( buf, SimTagDictionary::getString( manager, IDSTR_CONNECTION_REJECTED ), data );
+   char buf[ 1024 ], reason[ 512 ];   // stable build: the server's text is bounded and need not end with a 0
+   { int n = data && datalen > 0 ? min( datalen, 511 ) : 0; memcpy( reason, data, n ); reason[ n ] = 0; } _snprintf( buf, sizeof( buf ) - 1, SimTagDictionary::getString( manager, IDSTR_CONNECTION_REJECTED ), reason ); buf[ sizeof( buf ) - 1 ] = 0;
    Console->setVariable( "Dlg::Error", buf );
    Console->evaluate( "clientCursorOn();", true, 0, 0 );
    canvas->onMessage( 0, IDDLG_ERROR );
@@ -1097,9 +1317,9 @@ void ESCSDelegate::onConnectionDropped(DNet::VC *vc, BYTE *data, int datalen, bo
       }
       else if( !Console->getBoolVariable( "$Gui::ServerCreated", false ) )
       {
-         char buf[512];
-         if( datalen )
-            sprintf( buf, "%s %s", SimTagDictionary::getString( IDSTR_CONNECTION_LOST ), (const char *) data );   // IDSTR_CONNECTION_LOST
+         char buf[1024];   // stable build: the text from the server is bounded and need not end with a 0
+         if( data && datalen > 0 )
+            { _snprintf( buf, sizeof( buf ) - 1, "%s %.*s", SimTagDictionary::getString( IDSTR_CONNECTION_LOST ), (int) min( datalen, 800 ), (const char *) data ); buf[ sizeof( buf ) - 1 ] = 0; }   // IDSTR_CONNECTION_LOST
          else
             strcpy( buf, SimTagDictionary::getString( IDSTR_CONNECTION_LOST ) );
          Console->setVariable( "$Dlg::Error", buf );
@@ -1303,6 +1523,11 @@ int ESCSDelegate::readServerInfoResponse(const Net::CSDelegate::GameInfo &gameIn
       bstream.read(&mask);
       player.mask = mask;
       bstream.read(&player.vehicle);
+      // stable build: the player rows end where the packet does (a stock server's count always fits in it); a row
+      // the packet did not hold whole is not stored
+      if(!bstream.isValid())
+         break;
+#line 1237
       rec.players.push_back(player);
    }
    return 0;
@@ -1519,7 +1744,18 @@ void ESCSDelegate::banPlayer(int playerId, int minutes, const char *reason)
             sprintf(buf, format, minutes, boundedReason(format,
                     reason && *reason ? reason : SimTagDictionary::getString(IDSTR_NONE_GIVEN), reasonText, sizeof(reasonText)));
 #line 1411
-            addTimedString(pstream->getVC()->getAddressString(), float(minutes * 60) + manager->getCurrentTime());
+            // stable build: the ban clock (wall clock while bans are kept in banlist.txt) and the file
+            if(banPersistOn(manager))
+            {
+               // the wall-clock expiry as an integer; a ban past the 32-bit clock ends at its last second
+               long nowWall = long(time(NULL));
+               double seconds = double(minutes) * 60.0;
+               banAddWall(pstream->getVC()->getAddressString(),
+                          seconds >= double(LONG_MAX - nowWall) ? LONG_MAX : nowWall + long(seconds));
+            }
+            else
+               addTimedString(pstream->getVC()->getAddressString(), float(minutes * 60) + manager->getCurrentTime());
+            banSave(manager);
             if(removing)
                return;
 #line 1412
@@ -1543,6 +1779,8 @@ void addTimedString(const char *name, float expiry)
    SSTimedString entry;
    entry.name = copy;
    entry.expiry = expiry;
+   entry.expiryWall = 0;   // stable build: set by banAddWall for a ban kept in banlist.txt
+#line 1430
    gSsTimedStrings.push_back(entry);
 }
 
@@ -1616,7 +1854,14 @@ bool ESCSDelegate::stubFalseLast()
 //@WRITTEN 0x00461a40 ESCSDelegate::serverPingTimeout
 void ESCSDelegate::serverPingTimeout(const char *address)
 {
-   for(int i = 1; i < 4; i++)
+   // stable build: JoinDelegate::pollMasterServers now queries every $Inet::Master1..127 at once (memstar 8099260),
+   // so the retail failover of this function (on a master's timeout, query the next non-empty master among 1..3) would send a
+   // second query to a master already asked.  memstar's patchOutIncrementalQueryRetry1/2 (1.004 0x53B16C / 0x53B172) lie
+   // inside the 1.004 poll function (1.004 0x53B118 = 1.003 0x538c20), are commented out in
+   // ExeFixes.cpp and bypassed by its hook at 0x53B174; this failover is where this build would double-query.  Only the
+   // "no response" notice remains, for all 127 entries, and the end-of-list notice when no later master is set.
+   for(int i = 1; i < 128; i++)
+#line 1504
    {
       char var[ 256 ];
       char resolved[ 256 ];
@@ -1625,22 +1870,18 @@ void ESCSDelegate::serverPingTimeout(const char *address)
       if(translateAddress(master, resolved, 0) && !strcmp(address, resolved))
       {
          Console->printf(SimTagDictionary::getString(IDSTR_MASTER_SERVER_NOT_RESPOND), i, master);
-         if(i < 3)
+         bool later = false;
+         for(int j = i + 1; j < 128 && !later; j++)
+#line 1513
          {
-            for(i++; i < 4; i++)
-            {
-               sprintf(var, "$Inet::Master%d", i);
-               master = Console->getVariable(var);
-               if(master && *master)
-               {
-                  Console->printf(SimTagDictionary::getString(IDSTR_POLLING_MASTER), i, master);
-                  pushPingInfoRequest(master, 0);
-                  return;
-               }
-            }
-            return;
+            sprintf(var, "$Inet::Master%d", j);
+            const char *next = Console->getVariable(var);
+            later = next && *next;
+#line 1526
          }
-         Console->printf(SimTagDictionary::getString(IDSTR_END_MASTER_LIST));
+         if(!later)
+            Console->printf(SimTagDictionary::getString(IDSTR_END_MASTER_LIST));
+#line 1528
       }
    }
 }

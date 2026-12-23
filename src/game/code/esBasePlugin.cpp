@@ -253,7 +253,7 @@ struct SSCdTrackName
    char  name[ 32 ];
 };
 static Vector<SSCdTrackName> sCdTrackNames;
-static char sConvertSpacesBuffer[1024];
+static char sConvertSpacesBuffer[16384];   // stable build: was 1024 with no bound
 
 typedef HRESULT ( WINAPI *SSDirectDrawCreateFn )( GUID *, LPDIRECTDRAW *, IUnknown * );
 typedef BOOL ( WINAPI *SSGetDiskFreeSpaceExFn )( LPCSTR, ULARGE_INTEGER *, ULARGE_INTEGER *,
@@ -586,9 +586,12 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          if( argc == 3 )
          {
             SimObject *obj = ( serverManager ? serverManager->findObject( argv[1] ) : 0 );
-            if( obj )
+            // stable build: the original wrote the byte at 0xb18 of any object, so a wrong id wrote into other memory
+            Vehicle *vehicle = obj ? dynamic_cast<Vehicle *>( obj ) : 0;
+            if( vehicle )
+#line 584
             {
-               ( (UInt8 *)obj )[0xb18] = ( stricmp( argv[2], "false" ) != 0 );
+               vehicle->chatterAllowed = ( stricmp( argv[2], "false" ) != 0 );
                break;
             }
             Console->printf( "squawkEnabled( squadmateId, t/f );" );
@@ -749,7 +752,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          {
             SimGui::Canvas *canvas =
                dynamic_cast<SimGui::Canvas *>( clientManager->findObject( "simCanvas" ) );
-            canvas->setCursorON( id == Cmd_clientCursorOn );
+            if( canvas ) canvas->setCursorON( id == Cmd_clientCursorOn );   // stable build: NULL test
          }
          break;
 
@@ -971,7 +974,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          char path[ 128 ];
          if( argc > 1 )
          {
-            strcpy( name, argv[1] );
+            strncpy( name, argv[1], 100 ); name[ 100 ] = 0;   // stable build: bounded
             for( int i = 0; (int) strlen( name ) > i; i++ )
                if( name[i] == '\\' || name[i] == ' ' )
                   name[i] = '_';
@@ -1068,7 +1071,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
       // then the two core shapes (preLoadCoreShapes) unconditionally.
       case Cmd_PreLoadExplosionTables:
          {
-            SimPreLoadManager *plm = SimPreLoadManager::get( serverManager );
+            SimPreLoadManager *plm = serverManager ? SimPreLoadManager::get( serverManager ) : 0;   // stable build: NULL test
             if( !plm )
                break;
             if( clientManager )
@@ -1229,7 +1232,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
       // Proceeds when there is a server OR argc is 2 (so a missing server with argc 2 still reaches
       // findObject, as in the original); the object gets a stack SimMessageEvent with message 0x61b4a.
       case Cmd_smoothCameraPath:
-         if( !serverManager && argc != 2 )
+         if( !serverManager || argc != 2 )   // stable build: was &&
             break;
          {
             SimObject *obj = serverManager->findObject( argv[1] );
@@ -1570,7 +1573,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          }
          {
             char name[ 64 ];
-            strcpy( name, argv[1] );
+            strncpy( name, argv[1], 63 ); name[ 63 ] = 0;   // stable build: bounded
             int len = strlen( name );
             for( int i = 0; i < len; i++ )
                name[i] = (char)toupper( name[i] );
@@ -1602,7 +1605,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             for( SimSet::iterator s = serverManager->begin(); s != serverManager->end(); s++ )
                for( SimSet::iterator c = clientManager->begin(); c != clientManager->end(); c++ )
                   if( *c == *s )
-                     console->printf( avar( " Duplicate entry: %i, %s, %s", ( *s )->getId(),
+                     console->printf( "%s", avar( " Duplicate entry: %i, %s, %s", ( *s )->getId(),
 #ifdef __clang__
                                             ( *s )->getName(), port_rtti_class_name(typeid( **s ).name()) ) );
 #else
@@ -2747,7 +2750,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
          {
             const char *src = argv[1];
             char       *dst = sConvertSpacesBuffer;
-            while( *src )
+            while( *src && dst < sConvertSpacesBuffer + sizeof( sConvertSpacesBuffer ) - 1 )
             {
                if( *src == ' ' )
                {
@@ -2845,7 +2848,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                   const char *fmt = Console->getVariable( m_text );
                   if( *fmt )
                   {
-                     sprintf( m_text, fmt, destroyed );
+                     _snprintf( m_text, sizeof( m_text ) - 1, fmt, destroyed ); m_text[ sizeof( m_text ) - 1 ] = 0;   // stable build: bounded
                      return m_text;
                   }
                }
@@ -2853,7 +2856,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             }
             Int32  active  = atoi( Console->getVariable( "deathMessage::activeCount" ) );
             Int32  passive = atoi( Console->getVariable( "deathMessage::passiveCount" ) );
-            Int32  total   = active + passive;
+            Int32  total   = active + passive; if( total == 0 ) return 0;   // stable build: no messages, no division by 0
             UInt32 pick    = (UInt32)GetTickCount() % (UInt32)total;
             if( (Int32)pick >= active )
             {
@@ -2862,7 +2865,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                const char *fmt = Console->getVariable( m_text );
                if( *fmt )
                {
-                  sprintf( m_text, fmt, destroyed, destroyer );
+                  _snprintf( m_text, sizeof( m_text ) - 1, fmt, destroyed, destroyer ); m_text[ sizeof( m_text ) - 1 ] = 0;
                   return m_text;
                }
             }
@@ -2872,7 +2875,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                const char *fmt = Console->getVariable( m_text );
                if( *fmt )
                {
-                  sprintf( m_text, fmt, destroyer, destroyed );
+                  _snprintf( m_text, sizeof( m_text ) - 1, fmt, destroyer, destroyed ); m_text[ sizeof( m_text ) - 1 ] = 0;
                   return m_text;
                }
             }
@@ -2911,12 +2914,12 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             break;
          }
          {
-            Int32 width = atoi( argv[1] );
+            Int32 width = min( (Int32) sizeof( m_text ) - 1, max( (Int32) 0, (Int32) atoi( argv[1] ) ) );   // stable build: held to m_text
             char *buf   = new char[ ( ( (Int32)strlen( argv[3] ) < width ) ? width : (Int32)strlen( argv[3] ) ) + 1 ];
             stripSpaces( buf, argv[3] );
             if( (Int32)strlen( buf ) > width )
             {
-               strcpy( m_text, buf );
+               strncpy( m_text, buf, width );
                m_text[ width ] = 0;
             }
             else
@@ -3050,7 +3053,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
                      timerEvent->direction = 1;
                      break;
                }
-               strcpy( timerEvent->text, argv[ 3 ] );
+               strncpy( timerEvent->text, argv[ 3 ], sizeof( timerEvent->text ) - 1 ); timerEvent->text[ sizeof( timerEvent->text ) - 1 ] = 0;   // stable build: bounded
                const Int32 timerSetLength = strlen( argv[ 4 ] );
                timerEvent->timerMask = 0;
                for( Int32 i = 0; i < timerSetLength; i++ )
@@ -3264,7 +3267,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             if( clientManager )
             {
                PlayerPacketStreamClient *psc = dynamic_cast<PlayerPacketStreamClient *>( clientManager->findObject( PlayerPSCId ) );
-               Vehicle *controlObject = psc->ssGetControlObject();
+               Vehicle *controlObject = psc ? psc->ssGetControlObject() : 0;   // stable build: no game, no stream
                if( controlObject )
                {
                   controlObject->requestNavMarkerDrop( Point2F( atof( argv[ 1 ] ), atof( argv[ 2 ] ) ) );
@@ -3946,7 +3949,7 @@ const char *ESBasePlugin::consoleCallback( CMDConsole *console, int id, int argc
             if( clientManager )
             {
                PlayerPacketStreamClient *psc = dynamic_cast<PlayerPacketStreamClient *>( clientManager->findObject( PlayerPSCId ) );
-               Vehicle *controlObject = psc->ssGetControlObject();
+               Vehicle *controlObject = psc ? psc->ssGetControlObject() : 0;   // stable build: no game, no stream
                if( controlObject )
                {
                   SimActionEvent stopEvent;

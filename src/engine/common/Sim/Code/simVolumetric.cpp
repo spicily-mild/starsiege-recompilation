@@ -1306,7 +1306,12 @@ void SimVolumetric::unpackUpdate(Net::GhostManager *, BitStream *stream)
 
       // material name
       {
-         stream->readString ( stringBuffer );
+         // stable build: readString writes up to 255 characters and a NUL; cut to what stringBuffer holds
+         char readBuf[256];
+         stream->readString ( readBuf );
+         strncpy ( stringBuffer, readBuf, sizeof ( stringBuffer ) - 1 );
+         stringBuffer[sizeof ( stringBuffer ) - 1] = '\0';
+#line 1304
          setFileName ( stringBuffer );
          if ( manager != NULL )
             loadDml ();

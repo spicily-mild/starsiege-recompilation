@@ -63,6 +63,9 @@ public:
 
    bool isFullScreen();
    void setFullScreen(bool flag);
+   bool backToWindow(GFXPalette *in_pal, DWORD in_flags, const char *in_why);   // stable build: gwCanvas.cpp
+   bool setFSResolution(Point2I &res);                                          // the same: the setFSResolution command
+#line 66
 
    GFXDevice*  getCurrentDevice() { return current; }
 	GFXDevice*  getWindowedDevice() { return windowedDevice; }

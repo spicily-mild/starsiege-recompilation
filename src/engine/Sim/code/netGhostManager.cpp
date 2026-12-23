@@ -25,6 +25,24 @@ namespace Net
 
 IMPLEMENT_PERSISTENT_TAG(RemoteCreateEvent, RemoteCreateEventType);
 
+// stable build: the object a packet's 10-bit class tag names is used as a ghost only when it is a SimNetObject
+// (a plain cast took any registered class, and the non-network classes with tags below 1024 have no unpackUpdate);
+// NULL for an unknown tag or another class, which the callers treat as an invalid packet.  Another class is deleted
+// through SimObject when it is one, otherwise left (Persistent::Base has no virtual destructor).
+static SimNetObject *createGhostObject(DWORD tag)
+{
+   Persistent::Base *created = (Persistent::Base *) Persistent::create(tag);   // as Persistent::Base::load converts it
+   SimNetObject *obj = dynamic_cast<SimNetObject *>(created);
+   if(!obj && created)
+   {
+      SimObject *other = dynamic_cast<SimObject *>(created);
+      if(other)
+         delete other;
+   }
+   return obj;
+}
+#line 27
+
 RemoteCreateEvent::RemoteCreateEvent()
 {
    type = RemoteCreateEventType;
@@ -76,8 +94,20 @@ void RemoteCreateEvent::unpack(SimManager *manager, PacketStream *ps, BitStream 
    int posDelta = -bstream->getCurPos();
    tag = (DWORD) bstream->readInt( 10);
 
-   SimNetObject *obj = (SimNetObject *) Persistent::create(tag);
+   SimNetObject *obj = createGhostObject(tag);
+   if(!obj)                                              // stable build: unknown or non-network class
+   {
+      setLastError("Invalid packet.");
+      return;
+   }
+#line 80
    obj->unpackUpdate(ps->getGhostManager(), bstream);
+   if(getLastError()[0])                                 // stable build: an object its own reader refused (unknown vehicle
+   {                                                     // or turret definition) is not added; never registered, it is deleted
+      delete obj;
+      return;
+   }
+#line 81
    
    posDelta += bstream->getCurPos();
    PacketStream::getStats()->addBits(PacketStats::Receive, posDelta, 
@@ -546,7 +576,7 @@ void GhostManager::readPacket(BitStream *bstream, DWORD)
 
             tag = (DWORD) bstream->readInt( 10);
 
-            SimNetObject *obj = (SimNetObject *) Persistent::create(tag);
+            SimNetObject *obj = createGhostObject(tag);   // stable build: SimNetObject classes only
             if(!obj)
             {
                setLastError("Invalid packet.");
@@ -559,8 +589,12 @@ void GhostManager::readPacket(BitStream *bstream, DWORD)
             obj->netIndex = index;
             ghostRefs[index].localGhost = obj;
             ghostRefs[index].localGhost->unpackUpdate(this, bstream);
-            if(getLastError()[0])                        // stable build: a create its own reader refused is not registered
+            if(getLastError()[0])                        // stable build: a create its own reader refused is not registered;
+            {                                            // the slot is emptied and the never-registered object deleted
+               ghostRefs[index].localGhost = NULL;
+               delete obj;
                return;
+            }
 #line 562
 
             if(!cleanupGroup)

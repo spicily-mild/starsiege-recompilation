@@ -470,7 +470,7 @@ void ESNavMarker::inspectRead( Inspect *inspect )
    Parent::inspectRead( inspect );
 
    Bool listDefines;
-   inspect->read( IDITG_NAV_NAME, &listDefines, "IDNAV_*", nameTag );
+   inspect->read( IDITG_NAV_NAME, &listDefines, (Inspect::IString) 0, nameTag );
    nameString = SimTagDictionary::getString( nameTag );
 
    Int32 colorTeam;
@@ -530,7 +530,14 @@ void ESNavMarker::unpackUpdate( Net::GhostManager *gm, BitStream *stream )
    // Set, not read: no bits are consumed here.
    groundAlignmentStale = 1;
 
-   stream->readString( nameBuf );
+   // stable build: readString writes up to 255 characters and a NUL; the name is cut to the 83 that nameBuf[84] holds
+   {
+      char readBuf[ 256 ];
+      stream->readString( readBuf );
+      strncpy( nameBuf, readBuf, sizeof( nameBuf ) - 1 );
+      nameBuf[ sizeof( nameBuf ) - 1 ] = 0;
+   }
+#line 534
 
    // The pointer is aimed at the buffer just filled, not resolved through the tag dictionary:
    // the wire carries the name itself, not a tag.
@@ -643,6 +650,11 @@ void ESNavMarkerEvent::pack( SimManager *, Net::PacketStream *ps, BitStream *bst
 //@WRITTEN 0x0048e4a8 ESNavMarkerEvent::unpack
 void ESNavMarkerEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends ESNavMarkerEvent (esPostNavMarkerOrderEvent, to a rep; the unpack fills the order-marker mailbox and reaches the PSC without a test); a stock client's copy of the
+   // command addresses ids it holds no stream to.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 646
    Net::GhostManager *gm = ps->getGhostManager();
    marker = 0;
    if( bstream->readFlag() )

@@ -538,7 +538,11 @@ void JoinDelegate::pollMasterServers()
    int i;
    if( m_browseMode == AddressInternet )
    {
-      for( i = 1; i < 4; i++ )
+      // stable build: the whole $Inet::Master1..127 array is polled (memstar 8099260 "Query the entire master
+      // server array", ExeFixes.cpp:18-66: the loop counter runs to 0x7F and no longer breaks at the first address). Retail
+      // polled the first non-empty one of 1..3 only, so a dead first master meant an empty list.
+      for( i = 1; i < 128; i++ )
+#line 536
       {
          char master[256];
          sprintf( master, "$Inet::Master%d", i );
@@ -547,7 +551,7 @@ void JoinDelegate::pollMasterServers()
          {
             Console->printf( "Polling master server %d [%s]", i, addr );
             cDel->pushPingInfoRequest( addr, 0 );
-            break;
+#line 545
          }
       }
       i = 1;

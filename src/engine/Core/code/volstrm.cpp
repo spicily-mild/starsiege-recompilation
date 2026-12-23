@@ -560,7 +560,10 @@ Bool VolumeRWStream::compactVolume(const char *pNewVolumeFileName)
 	  vs.close();
       close();
    }
-   return TRUE;
+   // stable build: the new volume's directory is written here, where a full disk is seen
+   // (stock left it to the destructor and answered TRUE before it)
+   return vs.closeVolume();
+#line 564
 }
 
 //컴컴컴컴컴컴컴컴컴컴 Volume Management Members
@@ -855,8 +858,11 @@ Bool VolumeRWStream::closeVolume()
    // clear out the vectors
    volumeItems.clear();
 
+   // stable build: a failed write leaves its error in the file stream (stock answered true always)
+   Bool written = fileRWStream.getStatus() == STRM_OK;
+#line 858
    closeFile();
-   return(true);
+   return(written);
 }
 
 
@@ -1414,10 +1420,19 @@ Bool VolumeRStream::openVolume(const char *pVolumeFileName)
          if (rSub.open(memRWStream, VOLUME_STRING))
          {
             rawStringDataSize = rSub.getDataSize();
+            // stable build: a block larger than the rest of the file closes the volume
+            if (rawStringDataSize > (Int32)GetFileSize(hFile, NULL) - memRWStream.getPosition())
+            {
+               closeVolume();
+               return(false);
+            }
+#line 1417
             if (rawStringDataSize)
             {
-               rawStringData = new char[rawStringDataSize];
+               rawStringData = new char[rawStringDataSize + 1];
                rSub.read(rawStringDataSize, rawStringData);
+               rawStringData[rawStringDataSize] = 0;   // the last name ends here at the latest
+#line 1421
             }
             else
                rawStringData = NULL;
@@ -1432,10 +1447,17 @@ Bool VolumeRStream::openVolume(const char *pVolumeFileName)
          if (rSub.open(memRWStream, VOLUME_IDS))
          {
             Int32 size = rSub.getDataSize()/sizeof(VolumeItem);
+            const Int32 fileSize = GetFileSize(hFile, NULL);   // stable build: the index is held inside the file
+            if (rSub.getDataSize() > fileSize - memRWStream.getPosition())
+            {
+               closeVolume();
+               return(false);
+            }
+#line 1435
             if (size)
             {
                volumeItems.setSize(size);
-               rSub.read(rSub.getDataSize(), volumeItems.address());
+               rSub.read(size*sizeof(VolumeItem), volumeItems.address());
             }
             rSub.close();
 
@@ -1443,7 +1465,13 @@ Bool VolumeRStream::openVolume(const char *pVolumeFileName)
             // memory addresses
             for (int i = 0; i < size; i++)
             {
-               if ((Int32)volumeItems[i].string == -1 || !rawStringData)
+               // an item with a name or data outside the file gets no name, so nobody finds it (a packed item's size is that of the unpacked data)
+               const VolumeItem &item = volumeItems[i];
+               const bool outside = (UInt32)item.string >= (UInt32)rawStringDataSize || fileSize < (Int32)sizeof(BlockStream::Header) ||
+                  item.blockOffset > fileSize - sizeof(BlockStream::Header) ||
+                  (item.compressType == STRM_COMPRESS_NONE && item.size > fileSize - sizeof(BlockStream::Header) - item.blockOffset);
+               if ((Int32)volumeItems[i].string == -1 || !rawStringData || outside)
+#line 1447
                   // no string associated with this item
                   volumeItems[i].string = NULL;
                else

@@ -261,7 +261,7 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                   {
                      case 's':
                      case 'S':
-                        spacing = max(1, atoi(&argBuffer[1]));
+                        spacing = min(100, max(1, atoi(&argBuffer[1])));   // stable build: bounded, a huge one overflowed the line position
                         break;
 
                      case 'y':
@@ -269,7 +269,7 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                         //raise the pen by n pixels
                      {
                         //original spills the atol result to its own frame slot first
-                        int yShift = atoi(&argBuffer[1]);
+                        int yShift = min(10000, max(-10000, atoi(&argBuffer[1])));   // stable build: bounded
                         curOffset.y -= yShift;
                      }
                         break;
@@ -423,16 +423,16 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                            if (tempPtr)
                            {
                               *tempPtr = '\0';
-                              bmpPadding.x = atoi(argPtr);
+                              bmpPadding.x = min(1000, max(-1000, atoi(argPtr)));   // stable build: bounded, as y
                               *bmpParamPtr = '\0';
-                              bmpPadding.y = atoi(&tempPtr[1]);
+                              bmpPadding.y = min(1000, max(-1000, atoi(&tempPtr[1])));
                            }
                            
                            //set the argPtr past the ':'
                            argPtr = bmpParamPtr + 1;
                         }
                         
-                        //load the bmp
+                        {  const char *ext = strrchr(argPtr, '.'); if (! ext || (stricmp(ext, ".bmp") && stricmp(ext, ".dib") && stricmp(ext, ".png") && stricmp(ext, ".pbm"))) break;  }   // stable build: load() casts any file kind to a bitmap; the tag may come from another player
                      	ResourceManager *rm = SimResource::get(SimGame::get()->getManager());
                         mBitmaps[mBitmapCount].bmp = rm->load(argPtr);
                         
@@ -450,11 +450,18 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
                         mBitmaps[mBitmapCount].width = bmp->getWidth() + (2 * bmpPadding.x);
                         
                         //first make sure the bitmap can fit
-                        if (mBitmaps[mBitmapCount].width > width) break;
+                        if (mBitmaps[mBitmapCount].width > width || mBitmaps[mBitmapCount].width <= 0) break;
                         while (mBitmaps[mBitmapCount].width > rightEdge - curOffset.x + 1)
                         {
+                           //stable build: at the left edge with no bitmap beside it a new line is no wider (the
+                           //margins of <L> and <R> leave less than the bitmap): this went on for ever
+                           if (curOffset.x <= leftEdge && bmpLeftBottom <= 0 && bmpRightBottom <= 0) break;
+#line 444
                            carriageReturn(width);
                         }
+                        //the bitmap is left out, as one wider than the control
+                        if (mBitmaps[mBitmapCount].width > rightEdge - curOffset.x + 1) break;
+#line 446
                         
                         //now check for margin adjustments
                         if (curJustType == JUST_LEFT)
@@ -584,6 +591,20 @@ void TextFormat::formatControlString(const char *text, int width, bool reformatO
             //if the string is too long to fit, find a space on which to break
             while (1)
             {
+               // stable build: one character is left. It is always taken; when it does not fit, first a new line, so that
+               // the search below never backs up past the start of the text (chat text comes from other players)
+               if (tempPtr <= startParsePtr + 1)
+               {
+                  if (tempPtr == startParsePtr) { *tempPtr = temp; tempPtr++; temp = *tempPtr; *tempPtr = '\0'; }
+                  if (curFont->getStrWidth(startParsePtr) > rightEdge - curOffset.x + 1)
+                  {
+                     if (curOffset.x <= leftEdge && beyondBitmap()) break;
+                     *tempPtr = temp; tempPtr = curParsePtr; temp = '\0'; noSpacePtr = NULL;
+                     carriageReturn(width);
+                     continue;
+                  }
+               }
+#line 575
                bool forceNewLine = FALSE;
                //if the string fits
                if (curFont->getStrWidth(startParsePtr) <= rightEdge - curOffset.x + 1)

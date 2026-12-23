@@ -127,6 +127,18 @@ int PASCAL WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
    // 2026-10-07): the mask hid whatever feeds the driver the invalid operand, and the original
    // game does not carry it.
 
+   // stable build: declare the process DPI-aware before any window or display query. Unaware,
+   // Windows scales every size it reports by the display's scaling: a 3440x1440 screen at 125 %
+   // is reported as 2752x1152. SetProcessDPIAware is user32 on Vista and later; looked up at run
+   // time (absent on older Windows: no-op).
+   {
+      typedef BOOL (WINAPI *SetDpiAwareFn)(void);
+      HMODULE user32 = GetModuleHandle("user32.dll");
+      SetDpiAwareFn setDpiAware = user32 ? (SetDpiAwareFn)GetProcAddress(user32, "SetProcessDPIAware") : NULL;
+      if (setDpiAware != NULL)
+         setDpiAware();
+   }
+
 #ifdef __clang__
 	nCmdShow = SW_SHOWDEFAULT;   // clang: 1.004's c0w32 always passes SW_SHOWDEFAULT (0x6d508e push 0xa; STARTUP.C:287); mingw's crtexewin passes STARTUPINFO.wShowWindow
 	port_start_1004();   // clang: ucrt invalid-parameter handler, x87 control word 0x0F7F as 1.004 after its first __ftol

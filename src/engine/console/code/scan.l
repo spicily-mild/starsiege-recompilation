@@ -133,6 +133,7 @@ TTAG "ID"{IDTAIL}+
 // stable build: the lex skeleton in scan.cpp (hand-edited, not regenerated) sets this when a token fills the
 // YYLMAX buffer, instead of returning -2 to the parser (0xC0000005 in a test); CMDConsole::evaluate tests it.
 int gCMDScanOverflow = 0;
+#line 133
 static const char *scanBuffer;
 static const char *fileName;
 static int scanIndex;
@@ -207,6 +208,9 @@ static int getHexDigit(char c)
       return c - 'A' + 10;
    if(c >= 'a' && c <= 'f')
       return c - 'a' + 10;
+   if(c >= 'K' && c <= 'P')
+      return c - 'K' + 10;   // stable build: as the old expandEscape wrote 10 to 15
+#line 207
    return -1;
 }
 

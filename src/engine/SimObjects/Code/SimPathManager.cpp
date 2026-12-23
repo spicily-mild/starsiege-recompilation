@@ -45,7 +45,7 @@ Int32 SimPathManager::addPath(Int32 iPathID, bool fLoop)
    else
    {
       // Make sure they are requesting an in-bounds path
-      if (paths.size() > iPathID)
+      if (iPathID >= 0 && paths.size() > iPathID)
       {
          // If the path already exists, delete it
          if (paths[iPathID])
@@ -522,6 +522,11 @@ void SimPathEvent::unpack(SimManager *mgr, Net::PacketStream *nps, BitStream *bs
       for (int iIndex = 0; iIndex < iSize; iIndex ++)
       {
          bstrm->read(sizeof(SimPathManager::Waypoint), (void *)&wp);
+         // stable build: the waypoints end where the packet does (the 32-bit count no longer drives the loop past
+         // it); a waypoint the packet did not hold is not stored
+         if (!bstrm->isValid())
+            break;
+#line 525
          path->waypoints.push_back(new SimPathManager::Waypoint(wp));
       }
    }

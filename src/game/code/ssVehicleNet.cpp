@@ -387,7 +387,7 @@ void Vehicle::unpackUpdate( Net::GhostManager *gm, BitStream *bs )
 
       Int32 blobLen;
       bs->read( sizeof( blobLen ), &blobLen );
-      if( blobLen > 0 )
+      if( blobLen > 0 && bs->checkBytesLeft( blobLen ) )  // stable build: a length the packet holds
       {
          createDisplayName = new char[ blobLen + 1 ];
          bs->read( blobLen, createDisplayName );

@@ -389,7 +389,21 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
       case IsFile: {
          if (argc > 1) {
             for (int i = 1; i < argc; i++) {
-               FileRStream tmp(argv[i]);
+               //stable build: a quoted variable arrives with its quotes; they are removed before the open (memstar
+               //CliServDatManagement.cpp:42 _novaisfile).  A path over 255 characters is no file: "False", not cut.
+               char fileName[256];
+               char *dst = fileName;
+               for (const char *src = argv[i]; *src; src++)
+               {
+                  if (*src == '"')
+                     continue;
+                  if (dst >= fileName + sizeof(fileName) - 1)
+                     return "False";
+                  *dst++ = *src;
+               }
+               *dst = '\0';
+               FileRStream tmp(fileName);
+#line 393
                if (tmp.getStatus() != STRM_OK)
                   return "False";
             }
@@ -555,6 +569,8 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
                if (id)
                {
                   SimActionEvent* action = new SimActionEvent;
+                  action->device = 0;         // stable build: 1.004 left it unset, and an axis takes a value by its bits (applyClampedAxisValue)
+#line 548
                   SimObject* ref = manager->findObject(argv[3]);
                   if (ref)
                      action->fValue = ref->getId();
@@ -564,7 +580,7 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
                   obj->postCurrentEvent(action);
                   return "True";
                }
-               console->printf(avar("postAction: obsolete action name '%s'.  Convert to TAG",argv[2]));
+               console->printf("%s", avar("postAction: obsolete action name '%s'.  Convert to TAG",argv[2]));
 #ifndef _MSC_VER
                #pragma message "Remove old postAction code..."
 #endif
@@ -573,6 +589,8 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
                   {
                      SimActionEvent* ev = new SimActionEvent;
                      ev->action = actionList[i]->action;
+                     ev->device = 0;          // stable build: as above
+#line 566
 
                      // Convert object names to Id's
                      SimObject* ref = manager->findObject(argv[3]);
@@ -723,7 +741,7 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
             }
             else
             {
-               console->printf(avar("renameObject: object does not exist '%s'.", argv[1]));
+               console->printf("%s", avar("renameObject: object does not exist '%s'.", argv[1]));
             }
          }
          else
@@ -744,7 +762,7 @@ const char *SimGame::consoleCallback(CMDConsole *console, int id, int argc, cons
             }
             else
             {
-               console->printf(avar("setObjectId: object does not exist '%s'.", argv[1]));
+               console->printf("%s", avar("setObjectId: object does not exist '%s'.", argv[1]));
             }
          }
          else

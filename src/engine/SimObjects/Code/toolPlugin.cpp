@@ -1007,7 +1007,7 @@ bool ToolPlugin::FbrowseBox(int argc, const char *argv[])
 
    char **filter = new char*[1+argc-1];
    if ( !filter )    return ( false );
-   memset(filter, sizeof(char*), 1+argc-1);
+   memset(filter, 0, sizeof(char*) * (1+argc-1));   // stable build: stock had the value and size swapped
 
    for ( int i=4; i< argc; i++ )
       filter[i-4] = (char *)argv[i];

@@ -55,7 +55,9 @@ class SimTed : public SimObject, public SimRenderImage
 
                public:
                   InfoArray( unsigned int size = 0, unsigned int grow = 0 ) : 
-                     numElements( size ), growSize( growSize ), 
+                     numElements( size ), growSize( grow ),   // stable build: stock read growSize from itself
+                     
+#line 59
                      arraySize( size ), elements( new Info[ size ] ) {}
                   ~InfoArray() { delete [] elements; }
                   unsigned int getSize() { return( numElements ); }

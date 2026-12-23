@@ -1102,9 +1102,11 @@ void SimInteriorShape::unpackUpdate(Net::GhostManager* gm,
       int strLen;
       stream->read(&strLen);
       
-      if (strLen != 0) {
+      if (strLen != 0 && stream->checkBytesLeft(strLen)) {   // stable build: a length the packet holds,
          char* tempBuf = new char[strLen];
          stream->read(strLen, tempBuf);
+         tempBuf[strLen - 1] = '\0';                          // ended inside the buffer (the length counts the NUL)
+#line 1084
          setFileName(tempBuf);
          delete [] tempBuf;
       } else {

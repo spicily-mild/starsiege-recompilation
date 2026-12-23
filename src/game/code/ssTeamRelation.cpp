@@ -352,6 +352,6 @@ void buildMaskCombinationTable( SimManager * )
             strcat( buf, " " );
          }
       }
-      Console->printf( buf );
+      Console->printf( "%s", buf );
    }
 }

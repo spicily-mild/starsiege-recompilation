@@ -177,6 +177,8 @@ struct SSTimedString
 {
    char  *name;
    float  expiry;
+   long   expiryWall;   // stable build: the wall-clock expiry (seconds since 1970) kept exactly for banlist.txt; 0 = none
+#line 180
 };
 typedef Vector<SSTimedString> SSTimedStringList;
 

@@ -742,6 +742,13 @@ void ESBeam::unpackUpdate(Net::GhostManager *gm,BitStream *stream) // actual48c7
    if( manager ) return;
    definitionId = stream->readInt(6);
    definition = findProjectileDefinitionRecord(definitionId);
+   // stable build: the reader and onAdd use the definition without a test; an id this client's data
+   // does not define is an invalid packet (the ghost manager then deletes the beam), read no further.
+   if( !definition ) {
+      Net::setLastError( "Invalid packet." );
+      return;
+   }
+#line 745
    if( stream->readFlag() ) {
       index = stream->readInt(10);
       mountPoint.x = (float)stream->readInt(11) * 0.03125f - 32.0f;

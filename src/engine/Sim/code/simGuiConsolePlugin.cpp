@@ -127,7 +127,7 @@ void SimGuiConsolePlugin::handleInput()
                      tabComplete(lpszTmp, strlen(szPrefix), !(bool)(pEvent->modifier & SI_SHIFT));
                }
 
-               if (lpszCompletion && strlen(lpszCompletion))
+               if (lpszCompletion && strlen(lpszCompletion) && (lpszTmp - szCmd) + strlen(lpszCompletion) + 4 < MAX_CMD)   // stable build: only when it fits
                {
                   if (lpszHiStart && lpszHiEnd)
                   {
@@ -158,7 +158,7 @@ void SimGuiConsolePlugin::handleInput()
                   szCmd[strlen(szCmd) - strlen(lpszTmp) + strlen(szPrefix)] = '\0';
                   memset(szPrefix, '\0', MAX_CMD);
 
-                  if (console->isFunction(szCmd) && szCmd[0] != '$')
+                  if (console->isFunction(szCmd) && szCmd[0] != '$' && strlen(szCmd) + 4 < MAX_CMD)
                   {
                      sprintf(szBuf, "%s();", szCmd);
                      strcpy (szCmd, szBuf);
@@ -618,7 +618,7 @@ void SimGuiConsolePlugin::handleInput()
 
                      if (lpszHiStart && lpszHiEnd)
                      {
-                        iCurLen -= (lpszHiStart - lpszHiEnd);
+                        iCurLen -= (lpszHiEnd - lpszHiStart);   // stable build: the sign was the wrong way round
                      }
 
                      if ((iCurLen + strlen((char *)pGlobal)) >= MAX_CMD)
@@ -636,7 +636,7 @@ void SimGuiConsolePlugin::handleInput()
                         sprintf(szBuf, "%s%s%s", szCmd, szTmp, lpszHiEnd);
                         memset (szCmd, '\0', MAX_CMD);
                         strcpy (szCmd, szBuf);
-                        lpszPos += strlen(szTmp);
+                        lpszPos = lpszHiStart + strlen(szTmp);   // stable build: was += from the end of the marked part
 
                         lpszHiStart = lpszHiEnd = NULL;
                      }

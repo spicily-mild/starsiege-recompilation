@@ -176,7 +176,7 @@ void GridEdgeTable::buildEdgeTables(const Poly3I& poly)
 
 		EdgeVector& e1 = d1.edgeTable.edges;
 		EdgeVector& e2 = d2.edgeTable.edges;
-		e2.setSize(size);
+		e2.setSize(e1.size() ? size : 0);   // stable build: the view covers no terrain line: with an odd start the size was 1, and the row was read through NULL
 
 		for (int e = 0; e < e2.size(); ++e) {
 			int se = ((e + d2.edgeTable.starty) << 1) -

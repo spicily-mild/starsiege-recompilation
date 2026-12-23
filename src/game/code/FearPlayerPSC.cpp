@@ -72,10 +72,18 @@ enum RecorderTag
    RecorderTagOrbitCamera  = 5,
    RecorderTagEasyCamera   = 6,
    RecorderTagFlyCamera    = 7,
-   RecorderTagChat         = 9
+   RecorderTagChat         = 9,
+   // stable build: the network protocol version the recording was made with (the
+   // ghost manager's remoteVersion, 0 = 1.000-1.003 records, 4 = 1.004's vehicle records) in the low 7 bits
+   // of a tag-only record.  Stock players (1.000 0x41a0c8, 1.003, 1.004 0x41c7b0: `cmp eax,9; ja` to the
+   // epilogue) read the tag byte and nothing else, so they skip it and stay in step.
+   RecorderTagNetVersion   = 0x80
+#line 76
 };
 
 extern const char ssGameVersion[];
+extern Int32 g_ssVersionNumber;   // stable build: for the playback log line
+#line 79
 
 // The original no-reader arm: with no camera (or control object) bound it asks the object at the server
 // manager's id to end its recording, which is a no-op while playing back.  Nothing is consumed.
@@ -508,7 +516,9 @@ void PlayerPacketStreamClient::processRecorderStream(StreamIO *sio, DWORD /*time
          {
             SimObject *target = getCameraTargetForMode();
             SimGui::TSControl *view = (SimGui::TSControl *) manager->findObject(SimGui::HudManagerObjectId);
-            view->setObject(target, ghostObject);
+            if (view)   // stable build: the play screen may not be the one on show
+               view->setObject(target, ghostObject);
+#line 512
          }
          break;
       }
@@ -580,7 +590,40 @@ void PlayerPacketStreamClient::processRecorderStream(StreamIO *sio, DWORD /*time
          ChatScheduler::find(manager)->scheduleChatEvent(event);
          break;
       }
+
+#if STARSIEGE_VERSION >= 1004
+      default:
+         // stable build: a version record (RecorderTagNetVersion) sets the protocol
+         // version the ghost packets are read with; it overrides the $playRecordingVersion that playDemo
+         // assumed for files without one.  Every other unknown tag is skipped as before.
+         if(tag & RecorderTagNetVersion)
+         {
+            const UInt32 version = tag & ~RecorderTagNetVersion;
+            Net::GhostManager *ghosts = (Net::GhostManager *) manager->findObject(GhostManagerId);
+            if(ghosts)
+               ghosts->setRemoteVersion(version);
+            Console->printf("Playback: recording made with protocol version %d (this game: %d)", version,
+               (int) g_ssVersionNumber);
+         }
+         break;
+#endif
+#line 583
    }
+}
+
+// stable build: records the protocol version of the connection (the version the
+// server sends its ghost packets in) as a tag-only record, so that playback reads them the same way.  Called
+// by ESCSDelegate::onConnectionAccepted once the server's version is known; a no-op unless recording.
+void PlayerPacketStreamClient::recordNetVersion(UInt32 version)
+{
+   if(isServer || owner->getStreamMode() != Net::PacketStream::RecordMode || !demoRecordPending)
+      return;
+   if(version > 0x7F)
+      version = 0x7F;
+   StreamIO *stream = owner->getRecorderStream(this, 0xFFFFFFFF);
+   UInt8 tag = (UInt8) (RecorderTagNetVersion | version);
+   stream->write(1, &tag);
+#line 584
 }
 
 //---------------------------------------------------------------------------------------------
@@ -874,7 +917,9 @@ void PlayerPacketStreamClient::setFreeCameraFlagAndRestoreView( bool freeCamera 
       SimObject *target = getCameraTargetForMode();
       SimGui::TSControl *control = static_cast<SimGui::TSControl *>(
          getManager()->findObject( SimGui::HudManagerObjectId ) );
-      control->setObject( target, 0 );
+      if( control )   // stable build
+         control->setObject( target, 0 );
+#line 878
    }
    gSSFreeCameraFlag = freeCamera;
 }

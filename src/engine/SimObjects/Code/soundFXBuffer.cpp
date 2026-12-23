@@ -579,6 +579,11 @@ bool SoundBuffer::openWav()
    DWORD *p = (DWORD*)SimResource::get(manager)->lock(name);
    if ( p )      
    {
+      // stable build: every chunk is held inside the file; a data chunk that says more than there is plays what is there
+      const char *fileEnd = (char*)p + SimResource::get(manager)->getSize(name);
+      if ( fileEnd - (char*)p < 12 )
+         return ( false );
+#line 582
       DWORD riff  = *p++;
       DWORD length= *p++;
       DWORD type  = *p++;
@@ -587,10 +592,14 @@ bool SoundBuffer::openWav()
       {
          DWORD *end = (DWORD*)( ((char*)p)+length-4 );
 
-         while (p < end)
+         while (p < end && fileEnd - (char*)p >= 8)
          {
             type   = *p++;
             length = *p++;
+            const DWORD left = fileEnd - (char*)p;   // the rest of the file
+            if (length > left && type != FOURCC('d','a','t','a'))
+               return (false);
+#line 594
             switch (type)
             {
                case FOURCC('f','m','t',' '):
@@ -601,8 +610,11 @@ bool SoundBuffer::openWav()
                   break;
 
                case FOURCC('d','a','t','a'):
+                  if (!format)
+                     return (false);   // open() reads through it
+#line 604
                   waveData = (char*)p;
-                  waveSize  = length;
+                  waveSize  = length > left ? left : length;
                   return (true);
             }
             p = (DWORD*)( (char*)p + ((length+1)&~1) );

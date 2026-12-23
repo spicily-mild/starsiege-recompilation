@@ -155,16 +155,43 @@ bool GridFile::save(const char *volumeName)
    }
 
 	// Transfer over to new volume
+   // stable build: the old volume is kept as VOLUME.bak (one generation) instead
+   //  of deleted; the compaction's result is tested (stock ignored it); when the old
+   //  file cannot be moved aside, or the compaction fails, the old file is left (or
+   //  put back) under its name and added to the resource manager again (stock left
+   //  it removed).  This runs after removeVolume, so no open volume is touched; the
+   //  bytes of a good save are the same as stock's.
+#line 158
    resManager->removeVolume(volumeName);
+   bool movedOld = false;
+   char bakName[1024];
+#line 159
 	if (success) {
-		if( !DeleteFile( volumeName ) )
+      if( GetFileAttributes( volumeName ) != 0xffffffff )
       {
-         // check that the file is new or not...
-         FileRStream tmp( volumeName );
-         if( tmp.getStatus() == STRM_OK )
-            success = false;
+         if( strlen( volumeName ) + 4 < sizeof( bakName ) )
+         {
+            sprintf( bakName, "%s.bak", volumeName );
+            movedOld = MoveFileEx( volumeName, bakName, MOVEFILE_REPLACE_EXISTING ) != 0;
+            // MoveFileEx is missing on Windows 9x: rename by hand there
+            if( !movedOld && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED )
+            {
+               DeleteFile( bakName );
+               movedOld = MoveFile( volumeName, bakName ) != 0;
+            }
+         }
+         if( !movedOld )
+            success = false;     // the old file stays as it is
+#line 166
       }
-		ioVol.compactVolume( volumeName );
+      if( success && !ioVol.compactVolume( volumeName ) )
+      {
+         success = false;
+         DeleteFile( volumeName );
+         if( movedOld )
+            MoveFile( bakName, volumeName );
+      }
+#line 168
 	}
 
    ioVol.closeVolume();
@@ -175,6 +202,9 @@ bool GridFile::save(const char *volumeName)
       loadModule(Console->getVariable("$consoleWorld::appendedSearchPath"));
       resManager->addVolume(volumeName);
    }
+   else if( GetFileAttributes( volumeName ) != 0xffffffff )
+      resManager->addVolume(volumeName);     // stable build: the old volume back in
+#line 178
    return success;
 }
 

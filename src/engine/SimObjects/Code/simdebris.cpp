@@ -704,7 +704,12 @@ void SimDebris::initShape()
 
    // set-up render image
    image.shape = new TSShapeInstance(rShape,*rm);
-   image.animated = info->animationSequence!=-1 || animationSequence!=-1;
+   // stable build: the number comes from the server or the data; one the shape does not have is not started
+   int sequence = animationSequence!=-1 ? animationSequence : info->animationSequence;
+   if (sequence < 0 || sequence >= rShape->fSequences.size())
+      sequence = -1;
+   image.animated = sequence!=-1;
+#line 695
    image.itype = SimRenderImage::Normal;
 
    // animate? -- set reanimateTime
@@ -714,10 +719,8 @@ void SimDebris::initShape()
       TSShapeInstance::Thread * t = image.shape->getThread(0);
       t->setTimeScale(1.0f);
       // if animationSequence is set, it over-rides value in info
-      if (animationSequence!=-1)
-         t->SetSequence(animationSequence);
-      else
-         t->SetSequence(info->animationSequence);
+      t->SetSequence(sequence);
+#line 708
       // if animRestartTime is set, it over-rides value in info
       if (animRestartTime>0)
          reanimateTime = debrisTime + animRestartTime;
@@ -1995,7 +1998,7 @@ void SimDebris::unpackUpdate(Net::GhostManager *, BitStream *stream)
       debrisMass = -1;
 
    if (stream->readFlag())
-      stream->readBits(4, (void*)&animationSequence);
+      animationSequence = stream->readInt(4);   // stable build: readBits left the upper bytes of the -1 standing
 
    if (stream->readFlag())
    {

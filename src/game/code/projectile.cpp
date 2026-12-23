@@ -1639,7 +1639,7 @@ bool Projectile::onAdd()
                          &impactEffectId, impactWantDebris );
       return SimMovement::onAdd();
    }
-
+   if( !definitionRecord ) return false;   // stable build: never set up
    if( definitionRecord->setsTargetTypeBit )
       type |= SSTargetedProjectileObjectType;
    if( definitionRecord->isGuided )
@@ -2151,6 +2151,15 @@ void Projectile::unpackMovementUpdate( Net::GhostManager *ghostManager,
    }
 
    definitionRecord = findProjectileDefinitionRecord( definitionId );
+   // stable build: the reader and onAdd use definitionRecord without a test.  A stock server sends
+   // only the id of a projectile it fired, which its data defines; an id this client's data does not
+   // define is an invalid packet (the ghost manager then deletes the object), read no further.
+   if( !definitionRecord )
+   {
+      Net::setLastError( "Invalid packet." );
+      return;
+   }
+#line 2143
    SimNetObject *source = 0;
    ownerClientId = 0;
    if( stream->readFlag() )
@@ -2224,6 +2233,10 @@ void Projectile::unpackMovementUpdate( Net::GhostManager *ghostManager,
       const Int32 targetIndex = stream->readInt( 10 );
       targetObject = ghostManager->resolveGhost( targetIndex );
       targetBindingArgument = stream->readInt( 3 );
+      // stable build: following a target reads it as a SimMovement; a ghost of another kind counts as none
+      if( ( definitionRecord->isGuided || tracking ) && !dynamic_cast<SimMovement *>( targetObject ) )
+         targetObject = 0;
+#line 2216
       if( targetObject )
          setTargetObject( targetObject, targetBindingArgument );
    }

@@ -90,14 +90,14 @@ const char *SimTreePlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
          {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj);
+               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj); if (!stv) return 0;   // stable build
                SimSet *set;
                for ( int i=2; i<argc; i++ )
                {
                   if ((obj = stv->targetManager->findObject(argv[i])) != NULL)
                   {
                      set = dynamic_cast<SimSet*>(obj);
-                     stv->addSet( set );
+                     if (set) stv->addSet( set );
                   }
                   else if ( !strcmpi(argv[i],"manager") )
                      stv->addSet( stv->targetManager );
@@ -118,7 +118,7 @@ const char *SimTreePlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
          {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj);
+               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj); if (!stv) return 0;   // stable build
                Resource<GFXPalette> pal = SimGame::get()->getWorld(SimGame::CLIENT)->getPalette();
                for ( int i=2; i<argc; i++ )
                {
@@ -127,7 +127,7 @@ const char *SimTreePlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
                   if ( (bool)bitmap )
                      stv->registerBitmap( bitmap, pal );
                   else
-                     console->printf( avar("simTreeRegBitmaps: bitmap not found %s",argv[i]) );
+                     console->printf( "%s", avar("simTreeRegBitmaps: bitmap not found %s",argv[i]) );
                }
             }
          }
@@ -140,7 +140,7 @@ const char *SimTreePlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
          {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj);
+               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj); if (!stv) return 0;   // stable build
                if ( stv )
                   stv->registerClass( argv[2], atoi(argv[3]), atoi(argv[4]) );
             }
@@ -152,7 +152,7 @@ const char *SimTreePlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
          {
             if ( SimObject* obj = manager->findObject(argv[1]) )
             {
-               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj);
+               SimTreeView *stv=dynamic_cast<SimTreeView*>(obj); if (!stv) return 0;   // stable build
                stv->registerScript( argv[2], argv[3] );
             }
          }

@@ -232,7 +232,7 @@ const char *MissionPlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
          {
             Persistent::Base::Error err;
             SimObject *obj = (SimObject*)Persistent::Base::fileLoad( argv[1], &err );
-            SimSet *missionSet = dynamic_cast<SimSet*>(obj);
+            SimSet *missionSet = dynamic_cast<SimSet*>(obj); if ( !missionSet || !serverManager ) { console->printf("MissionLoadObjects: cannot load %s", argv[1]); break; }   // stable build
             serverManager->addObject( missionSet );
             serverManager->assignName( missionSet, "MissionGroup" );
             missionSet->setOwnObjects(true);
@@ -289,7 +289,7 @@ const char *MissionPlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
                   }
                }
                else
-                  console->printf(avar("MissionCreateObject: Unable to instantiate object of class type: %s",argv[2]));
+                  console->printf("%s", avar("MissionCreateObject: Unable to instantiate object of class type: %s",argv[2]));
             }
             else
                console->printf("MissionCreateObject:  Must call MissionCreate first");
@@ -314,7 +314,7 @@ const char *MissionPlugin::consoleCallback(CMDConsole*,int id,int argc,const cha
                if ( obj )
                   me->addObject( obj );
                else
-                  console->printf(avar("MissionAddObject: Unable to find object: %s",argv[1]));
+                  console->printf("%s", avar("MissionAddObject: Unable to find object: %s",argv[1]));
             }
             else
                console->printf("MissionAddObject:  Must call MissionCreate first");

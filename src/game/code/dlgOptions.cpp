@@ -199,14 +199,51 @@ DWORD OptionsDelegate::onMessage( SimObject *sender, DWORD msg )
          else
             stopCurrentSfx();
          break;
+      // stable build: on focus loss the two boxes are stored only inside the ranges OK checks
+      // (applyOptionsSettings: packet rate 4..15, record time >= 0); any other text is replaced by the value in force, so an
+      // empty box left by a tab switch or Cancel no longer stores a packet rate of 0.
+#line 202
       case IDSTR_PACKET_RATE:
-         ( (SimGui::TextEdit *) root->getContentControl()->findControlWithTag( IDSTR_PACKET_RATE ) )->getText( bufA );
-         Console->setIntVariable( "$pref::packetRate", atol( bufA ) );
+      {
+         SimGui::TextEdit *edit = (SimGui::TextEdit *) root->getContentControl()->findControlWithTag( IDSTR_PACKET_RATE );
+         edit->getText( bufA );
+         long v = atol( bufA );
+         if( v >= 4 && v <= 15 )
+            Console->setIntVariable( "$pref::packetRate", v );
+         else
+         {
+            Int32 cur = Console->getIntVariable( "$pref::packetRate", 10 );   // shown as loadPacketRateSetting shows it
+            if( cur < 4 )   cur = 4;
+            if( cur > 0xf ) cur = 0xf;
+            sprintf( bufA, "%d", cur );
+            edit->setText( bufA );
+         }
+#line 205
          break;
+      }
+#line 206
       case IDOPT_EDT_RECORD_TIME_LIMIT:
-         ( (SimGui::TextEdit *) root->getContentControl()->findControlWithTag( IDOPT_EDT_RECORD_TIME_LIMIT ) )->getText( bufB );
-         Console->setIntVariable( "$pref::RecordTimeOut", atol( bufB ) );
+      {
+         SimGui::TextEdit *edit = (SimGui::TextEdit *) root->getContentControl()->findControlWithTag( IDOPT_EDT_RECORD_TIME_LIMIT );
+         edit->getText( bufB );
+         long v = atol( bufB );
+         if( v >= 0 )
+            Console->setIntVariable( "$pref::RecordTimeOut", v );
+         else
+         {
+            Int32 cur = Console->getIntVariable( "$pref::RecordTimeOut", 0 );   // 0 is shown as "", as loadPacketRateSetting does
+            if( cur > 0 )
+            {
+               sprintf( bufB, "%d", cur );
+               edit->setText( bufB );
+            }
+            else
+               edit->setText( "" );
+         }
+#line 209
          break;
+      }
+#line 210
       case IDOPT_TAB_CHAT:     selectOptionsTab( IDOPT_PNL_CHAT ); break;
       case IDOPT_TAB_GENERAL:  selectOptionsTab( IDOPT_PNL_GENERAL ); break;
       case IDOPT_TAB_GRAPHICS: selectOptionsTab( IDOPT_PNL_GRAPHICS ); break;

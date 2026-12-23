@@ -494,7 +494,7 @@ void SimShape::inspectRead(Inspect *sd)
    
    //-------------------------------------- Explosion tag
    SimObject* dummyPObj;
-   sd->read(IDITG_SSP_EXPLOSIONTAG, &dummyBool, "IDDTS_EXP_*", m_explosionTag);
+   sd->read(IDITG_SSP_EXPLOSIONTAG, &dummyBool, (Inspect::IString) 0, m_explosionTag);
    sd->readActionButton(IDITG_SSP_TESTSPAWNEXP, &dummyPObj, &dummyInt);
 
    //--------------------------------------Position/Rotation

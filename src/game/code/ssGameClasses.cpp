@@ -83,7 +83,7 @@ void SSIRCClient::statusMessage( DWORD tag, ... )
    va_list args;
    va_start( args, tag );
    const char *format = SimTagDictionary::getString( manager, tag );
-   vsprintf( text, format, args );
+   vsnprintf( text, sizeof( text ) - 1, format, args ); text[ sizeof( text ) - 1 ] = 0;   // stable build: bounded
    if( strnicmp( text, "<F4>", 4 ) != 0 && strnicmp( text, "<F5>", 4 ) != 0 )
       Console->setVariable( "$IRCMsg::Status", text );
    else

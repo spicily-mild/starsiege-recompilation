@@ -280,7 +280,12 @@ bool SimCameraOrbit::processEvent( const SimEvent *event )
          }
          if( lockPending )
          {
-            clearNotify( lockTarget );
+            // stable build: target and lockTarget share one delete-notify link;
+            // when they are the same object setOrbit's setTarget returns early, and 1.004's clear left the
+            // current target unlinked.
+            if( lockTarget != target )
+               clearNotify( lockTarget );
+#line 284
             setOrbit( lockTarget, lockOrbit.x, lockOrbit.y, lockOrbit.z );
             lockPending = 0;
             lockTarget = 0;
@@ -906,7 +911,13 @@ void SimCameraOrbit::setTarget( SimObject *object )
 {
    if( object == target && object )
       return;
-   if( target )
+   // stable build: the saved lockTarget shares this link (one per object).
+   // 1.004 dropped it when a second and third SimCameraOrbitEvent arrived while lockPending (onOrbitEvent's
+   // setOrbit -> setTarget onto lockTarget, then away from it; NEXT/PREV cannot: onActionEvent is ignored
+   // while lockPending), or when setTarget(0)'s fallback chose lockTarget; lockTarget was then freed unseen
+   // and read on unmount (clearNotify + setOrbit on it). Keep the link while lockTarget holds it.
+   if( target && !( lockPending && target == lockTarget ) )
+#line 910
       clearNotify( target );
    if( object && !object->isRemoved() )
    {
@@ -1126,6 +1137,11 @@ void SimCameraOrbitEvent::pack( SimManager *, Net::PacketStream *ps, BitStream *
 //@WRITTEN 0x004076f8 SimCameraOrbitEvent::unpack
 void SimCameraOrbitEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream *bstream )
 {
+   // stable build: only a server sends SimCameraOrbitEvent (PlayerManager::broadcastCameraOrbitEvent, to each ghost manager's stream);
+   // no stock client posts one to a server.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 1129
    if( bstream->readFlag() )
       target = ps->getGhostManager()->resolveGhost( bstream->readInt( 10 ) );
    bstream->read( &distance );
@@ -1175,8 +1191,13 @@ void SimCameraOrbitKilledByEvent::pack( SimManager *, Net::PacketStream *, BitSt
 }
 
 //@WRITTEN 0x004078ac SimCameraOrbitKilledByEvent::unpack
-void SimCameraOrbitKilledByEvent::unpack( SimManager *, Net::PacketStream *, BitStream *bstream )
+void SimCameraOrbitKilledByEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
+   // stable build: only a server sends SimCameraOrbitKilledByEvent (postTextEvent, from the server's vehicle death);
+   // no stock client posts one to a server.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 1180
    int length = bstream->readInt( 7 );
    bstream->read( length, name );
    name[ length ] = 0;

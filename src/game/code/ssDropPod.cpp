@@ -425,8 +425,13 @@ void DropPodParamEvent::pack( SimManager *, Net::PacketStream *, BitStream *bstr
 // the mirror, four read()s into the fields, NO SimEvent::unpack; then the
 // address is set to object 0x275 (629) on the local manager (pObject 0, managerId 0).
 //@WRITTEN 0x004b019c DropPodParamEvent::unpack
-void DropPodParamEvent::unpack( SimManager *, Net::PacketStream *, BitStream *bstream )
+void DropPodParamEvent::unpack( SimManager *manager, Net::PacketStream *, BitStream *bstream )
 {
+   // stable build: only a server sends DropPodParamEvent (the drop pod console command, to each rep; at a server the receiver would take the client's parameters); a stock client's copy of the
+   // command addresses ids it holds no stream to.  A server refuses one, as SimMessageEvent.
+   if( !verifyNotServer( manager ) )
+      return;
+#line 430
    bstream->read( 12, (void *) &direction );
    bstream->read( &startDistance );
    bstream->read( &speed );

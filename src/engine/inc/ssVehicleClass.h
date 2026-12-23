@@ -985,6 +985,15 @@ class Vehicle : public SimMovement
    // is the tracked target ahead; copies its position to `outPos` when that is not null.
    bool getTrackedTargetPosition( float *outPos );
    SimObject *getTrackedTarget() { return trackedTarget; }
+   // stable build: the vehicle has ONE delete-notify link per object
+   // (SimObjectList::pushBack dedups), shared by every slot below that points at it. A slot that lets go
+   // of an object calls releaseNotifyRef with its own slot id: the link is cleared only when no OTHER slot
+   // (trackedTarget, the AI task's target, the nav marker, a Flyer's three nav slots) still points there.
+   enum NotifyRefSlot { NotifyRefTracked = 1, NotifyRefTask, NotifyRefNavMarker,
+                        NotifyRefFlyerObject, NotifyRefFlyerMover, NotifyRefFlyerSet };
+   bool notifyRefHeldElsewhere( SimObject *obj, Int32 slot );
+   void releaseNotifyRef( SimObject *obj, Int32 slot );
+#line 988
    // record a target change for the demo (sub-tag 2, the target's ghost index).
    void recordTargetChange();
    // the ground and vehicle-on-vehicle impacts the Herc and Tank collision slots call.

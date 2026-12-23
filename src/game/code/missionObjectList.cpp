@@ -810,7 +810,7 @@ static const char *MEAddDisplayGroup(CMDConsole *, int name, int argc, const cha
    SimManager *smanager;
    if(argc != 3 || !bool(smanager = SimGame::get()->getManager(SimGame::WorldType(atoi(argv[1])))))
    {
-      Console->printf("%s(worldId, group);");
+      Console->printf("%s(worldId, group);", argv[0]);
       return "False";
    }
    if(smanager && gMEObjectList)

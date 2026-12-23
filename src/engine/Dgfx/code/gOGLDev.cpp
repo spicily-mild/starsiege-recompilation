@@ -167,6 +167,14 @@ OGLDevice::refreshResList()
 {
    sm_resVector.setSize(0);
 
+   // stable build: 1.004 kept only 16-bit modes of 640x480 to 1600x1200;
+   // a modern display reports mostly 32-bit modes and sizes above that. Now every
+   // mode of 15, 16 or 32 bits from 640x480 up, with no upper limit: Windows lists only what the display can show.
+   // Surface::create matches width and height only. (No cap at ENUM_CURRENT_SETTINGS: under a window wrapper (DxWnd)
+   // that is the game's emulated screen, 640x480, and the list would hold one entry.)
+   const UInt32 maxW = 0xFFFFFFFF, maxH = 0xFFFFFFFF;
+
+#line 170
    BOOL    test    = TRUE;
    UInt32  modeNum = 0;
    DEVMODE devMode;
@@ -175,9 +183,11 @@ OGLDevice::refreshResList()
       devMode.dmSize = sizeof(devMode);
 
       test = EnumDisplaySettings(NULL, modeNum++, &devMode);
-      if (devMode.dmPelsWidth  >= 640 && devMode.dmPelsWidth  <= 1600 &&
-          devMode.dmPelsHeight >= 480 && devMode.dmPelsHeight <= 1200  &&
-          devMode.dmBitsPerPel == 16) {
+      if (test == TRUE &&
+          devMode.dmPelsWidth  >= 640 && devMode.dmPelsWidth  <= maxW &&
+          devMode.dmPelsHeight >= 480 && devMode.dmPelsHeight <= maxH  &&
+          (devMode.dmBitsPerPel == 15 || devMode.dmBitsPerPel == 16 || devMode.dmBitsPerPel == 32)) {
+#line 181
 
          bool alreadyThere = false;
          for (int i = 0; i < sm_resVector.size(); i++) {
@@ -271,28 +281,36 @@ void
 OGLDevice::messageSurface(const int   in_argc,
                           const char* in_argv[])
 {
-   m_pSurface->processMessage(in_argc, in_argv);
+   if (m_pSurface != NULL)   // stable build: no surface when the context was refused; here, in flip, lock, unlock
+      m_pSurface->processMessage(in_argc, in_argv);
+#line 275
 }
 
 //@WRITTEN 0x0063ca30 OGLDevice::flip
 void 
 OGLDevice::flip(const RectI *)
 {
-   m_pSurface->flip();
+   if (m_pSurface != NULL)
+      m_pSurface->flip();
+#line 282
 }
 
 //@WRITTEN 0x0063ca3c OGLDevice::lock
 void 
 OGLDevice::lock(const GFXLockMode in_lockMode)
 {
-   m_pSurface->lock(in_lockMode);
+   if (m_pSurface != NULL)
+      m_pSurface->lock(in_lockMode);
+#line 289
 }
 
 //@WRITTEN 0x0063ca50 OGLDevice::unlock
 void 
 OGLDevice::unlock()
 {
-   m_pSurface->unlock();
+   if (m_pSurface != NULL)
+      m_pSurface->unlock();
+#line 296
 }
 
 //@WRITTEN 0x0063ca60 OGLDevice::getSurface

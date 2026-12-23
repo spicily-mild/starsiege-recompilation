@@ -139,7 +139,10 @@ void echoMissionBrief()
       Console->printf( " Success WAV: %s", gSsCurrentMissionBrief->successWavFile );
       Console->printf( " NextMission: %s", gSsCurrentMissionBrief->nextMission );
       Console->printf( " CinematicRec: %s", gSsCurrentMissionBrief->endCinematicRec ? gSsCurrentMissionBrief->endCinematicRec : "" );
-      Console->printf( " CinematicSmk: %s", gSsCurrentMissionBrief->endCinematicSmk ? gSsCurrentMissionBrief->endCinematicRec : "" );
+      // stable build: stock tests endCinematicSmk but prints endCinematicRec (the recording's
+      // name, or "(null)" when only a Smacker is set); print the Smacker file it labels.
+      Console->printf( " CinematicSmk: %s", gSsCurrentMissionBrief->endCinematicSmk ? gSsCurrentMissionBrief->endCinematicSmk : "" );
+#line 143
    }
    for( Int32 i = 0; i < gSsPrimaryObjectives.size(); ++i )
    {

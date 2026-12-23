@@ -146,10 +146,15 @@ SimShapeGroupRep::processUnresolvedGhosts()
          int id = *itr;
          AssertFatal(id != -1, "This should never happen");
 
+         // stable build: an id outside the ghost table, or a ghost that is not a shape, stays unresolved like a
+         // missing one (the id is 32 bits on the wire, the table holds MaxGhostCount)
+         if (id < 0 || id >= Net::GhostManager::MaxGhostCount)
+            continue;
+#line 149
          SimObject* pObject = gm->resolveGhost(id);
          SimShape*  pShape  = static_cast<SimShape*>(pObject);
          
-         if (pObject == NULL) {
+         if (pObject == NULL || (pObject->getType() & SimShapeObjectType) == 0) {
             continue;
          }
          
@@ -329,6 +334,11 @@ SimShapeGroupRep::unpackUpdate(Net::GhostManager* /*gm*/,
          int        ghostId;
          
          stream->read(&ghostId);
+         // stable build: the list ends where the packet does (the 32-bit count no longer drives the loop past it);
+         // an id the packet did not hold is not stored
+         if (!stream->isValid())
+            break;
+#line 332
          m_unresolvedGhostIds.push_back(ghostId);
       }
 

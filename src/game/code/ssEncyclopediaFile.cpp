@@ -129,6 +129,8 @@ void writeEncyclopediaFile( const char *fileName, Int32 fontTag,
    {
       Vector<DataBlockManager::Entry> &definitions =
          gCampaignDataBlocks.categories[ SS_CAMPAIGN_BLOCK_ENCYCLOPEDIA ];
+      flushEncyclopedia();                      // stable build: a loaded file's entries were only forgotten here, not freed
+#line 132
       gSsEncyclopediaEntries.setSize( definitions.size() );
       for( i = 0; i < definitions.size(); ++i )
          gSsEncyclopediaEntries[i] =
@@ -160,6 +162,10 @@ void writeEncyclopediaFile( const char *fileName, Int32 fontTag,
          file.write( gSsEncyclopediaEntries[i]->date );
       }
       file.close();
+      // Stable build: the script's blocks are freed by the flush below, but the registry's list kept them: the next
+      // write, a block declared again under an old name, the training screen and the end of the program read or freed them again.
+      gCampaignDataBlocks.resetCategory( SS_CAMPAIGN_BLOCK_ENCYCLOPEDIA );
+#line 163
    }
    flushEncyclopedia();
 }

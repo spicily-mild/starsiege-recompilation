@@ -290,7 +290,7 @@ bool TedPlugin::boolify( const char * val )
 // ----------------------------------------------------------------------
 //@WRITTEN 0x0066a8a4 TedPlugin::FsetPlanet
 const char * TedPlugin::FsetPlanet( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    if( argc == 2 )
       simTed->initTerrainFromName( argv[1] );
    else
@@ -340,7 +340,7 @@ const char * TedPlugin::FinitTed( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066a9b4 TedPlugin::FsetSnap
 const char * TedPlugin::FsetSnap( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    bool snap = boolify( argv[1] );
    simTed->setSnap( snap );
@@ -349,7 +349,7 @@ const char * TedPlugin::FsetSnap( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066a9d0 TedPlugin::FsetFeather
 const char * TedPlugin::FsetFeather( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    bool feather = boolify( argv[1] );
    simTed->setFeather( feather );
@@ -379,13 +379,13 @@ const char * TedPlugin::FquitTed( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066aa20 TedPlugin::FattachToTerrain
 const char * TedPlugin::FattachToTerrain( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    return( simTed->attachToTerrain( argc >= 2 ? argv[1] : NULL ) ? 0 : TED_ERROR );
 }
 
 //@WRITTEN 0x0066aa50 TedPlugin::FsetSelectFrameColor
 const char * TedPlugin::FsetSelectFrameColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -396,7 +396,7 @@ const char * TedPlugin::FsetSelectFrameColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066aa80 TedPlugin::FsetSelectFillColor
 const char * TedPlugin::FsetSelectFillColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -407,7 +407,7 @@ const char * TedPlugin::FsetSelectFillColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066aab0 TedPlugin::FsetHilightFrameColor
 const char * TedPlugin::FsetHilightFrameColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -418,7 +418,7 @@ const char * TedPlugin::FsetHilightFrameColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066aae0 TedPlugin::FsetHilightFillColor
 const char * TedPlugin::FsetHilightFillColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -429,7 +429,7 @@ const char * TedPlugin::FsetHilightFillColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ab10 TedPlugin::FsetShadowFrameColor
 const char * TedPlugin::FsetShadowFrameColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -440,7 +440,7 @@ const char * TedPlugin::FsetShadowFrameColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ab40 TedPlugin::FsetShadowFillColor
 const char * TedPlugin::FsetShadowFillColor( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -451,7 +451,7 @@ const char * TedPlugin::FsetShadowFillColor( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ab70 TedPlugin::FsetSelectShow
 const char * TedPlugin::FsetSelectShow( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    BitSet32 flags(0);
    flags.set( SimTed::Frame, boolify( argv[1] ) );
@@ -463,7 +463,7 @@ const char * TedPlugin::FsetSelectShow( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066abf8 TedPlugin::FsetHilightShow
 const char * TedPlugin::FsetHilightShow( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    BitSet32 flags(0);
    flags.set( SimTed::Frame, boolify( argv[1] ) );
@@ -475,7 +475,7 @@ const char * TedPlugin::FsetHilightShow( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ac80 TedPlugin::FsetShadowShow
 const char * TedPlugin::FsetShadowShow( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    BitSet32 flags(0);
    flags.set( SimTed::Frame, boolify( argv[1] ) );
@@ -487,7 +487,7 @@ const char * TedPlugin::FsetShadowShow( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ad08 TedPlugin::FsetBrushDetail
 const char * TedPlugin::FsetBrushDetail( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int size = atoi( argv[1] );
    if( size > simTed->getMaxBrushDetail() )
@@ -498,21 +498,21 @@ const char * TedPlugin::FsetBrushDetail( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ad40 TedPlugin::FgetBrushDetail
 const char * TedPlugin::FgetBrushDetail( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return( avar( "%d", simTed->getBrushDetail() ) );
 }
 
 //@WRITTEN 0x0066ad58 TedPlugin::FgetMaxBrushDetail
 const char * TedPlugin::FgetMaxBrushDetail( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return( avar( "%d", simTed->getMaxBrushDetail() ) );
 }
 
 //@WRITTEN 0x0066ad74 TedPlugin::FgetNumTerrainTypes
 const char * TedPlugin::FgetNumTerrainTypes( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argv;argc;
    LSMapper *ls = simTed->getLSMapper();
    if( !ls )
@@ -527,7 +527,7 @@ const char * TedPlugin::FgetNumTerrainTypes( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066adac TedPlugin::FgetTerrainTypeName
 const char * TedPlugin::FgetTerrainTypeName( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int index = atoi( argv[1] );
    LSMapper *ls = simTed->getLSMapper();
@@ -552,7 +552,7 @@ const char * TedPlugin::FgetTerrainTypeName( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066ae10 TedPlugin::FsetBrushPos
 const char * TedPlugin::FsetBrushPos( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    Point2I pos;
    pos.x = atoi( argv[1] );
@@ -563,7 +563,7 @@ const char * TedPlugin::FsetBrushPos( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ae48 TedPlugin::FsetLButtonAction
 const char * TedPlugin::FsetLButtonAction( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    simTed->setLButtonAction( argv[1] );
    return( 0 );
@@ -571,7 +571,7 @@ const char * TedPlugin::FsetLButtonAction( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066aeac TedPlugin::FsetRButtonAction
 const char * TedPlugin::FsetRButtonAction( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    simTed->setRButtonAction( argv[1] );
    return( 0 );
@@ -579,7 +579,7 @@ const char * TedPlugin::FsetRButtonAction( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066af10 TedPlugin::Frelight
 const char * TedPlugin::Frelight( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
 
    simTed->relight(!boolify(argv[1]));
@@ -589,7 +589,7 @@ const char * TedPlugin::Frelight( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066af38 TedPlugin::FclearSelect
 const char * TedPlugin::FclearSelect( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    
    simTed->clearSelect();
@@ -598,7 +598,7 @@ const char * TedPlugin::FclearSelect( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066af48 TedPlugin::Fundo
 const char * TedPlugin::Fundo( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    simTed->undo();
    return( 0 );
@@ -606,7 +606,7 @@ const char * TedPlugin::Fundo( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066af54 TedPlugin::Fredo
 const char * TedPlugin::Fredo( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    simTed->redo();
    return( 0 );
@@ -614,7 +614,7 @@ const char * TedPlugin::Fredo( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066af60 TedPlugin::FsetMatIndexVal
 const char * TedPlugin::FsetMatIndexVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    int value;
    
    if( argc > 1 )
@@ -633,7 +633,7 @@ const char * TedPlugin::FsetMatIndexVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066afb0 TedPlugin::FsetPinDetailVal
 const char * TedPlugin::FsetPinDetailVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    if( argc > 1 )
    {
       if( atoi( argv[1] ) > simTed->getMaxBrushDetail() )
@@ -671,7 +671,7 @@ const char * TedPlugin::FsetPinDetailVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b0d8 TedPlugin::FsetPinDetailMax
 const char * TedPlugin::FsetPinDetailMax( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    if( argc > 1 )
    {
       if( atoi( argv[1] ) > simTed->getMaxBrushDetail() )
@@ -708,7 +708,7 @@ const char * TedPlugin::FsetPinDetailMax( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b20c TedPlugin::FsetHeightVal
 const char * TedPlugin::FsetHeightVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    float height;
    
    if( argc > 1 )
@@ -727,7 +727,7 @@ const char * TedPlugin::FsetHeightVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b26c TedPlugin::FsetSmoothVal
 const char * TedPlugin::FsetSmoothVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    float smooth;
    
    if( argc > 1 )
@@ -746,7 +746,7 @@ const char * TedPlugin::FsetSmoothVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b2c0 TedPlugin::FsetScaleVal
 const char * TedPlugin::FsetScaleVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    float scale;
    
    if( argc > 1 )
@@ -765,7 +765,7 @@ const char * TedPlugin::FsetScaleVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b320 TedPlugin::FsetAdjustVal
 const char * TedPlugin::FsetAdjustVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    float height;
    
    if( argc > 1 )
@@ -813,7 +813,7 @@ bool TedPlugin::setFlagsFlag( const char * str, UInt8 & flags )
 
 //@WRITTEN 0x0066b468 TedPlugin::FsetPasteVal
 const char * TedPlugin::FsetPasteVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    char * valueStr;
    
    // create a multi-select listbox and get the flags
@@ -857,7 +857,7 @@ const char * TedPlugin::FsetPasteVal( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066b5f4 TedPlugin::FsetFlagVal
 const char * TedPlugin::FsetFlagVal( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
 	//parse the params
    UInt8 flags = 0;
 
@@ -922,14 +922,14 @@ const char * TedPlugin::FsetFlagVal( int argc, const char * argv[] )
 // operations that occur on the current selection
 //@WRITTEN 0x0066b794 TedPlugin::Frotate
 const char * TedPlugin::Frotate( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return( simTed->processAction( "rotate" ) ? 0 : TED_ERROR );
 }
 
 //@WRITTEN 0x0066b7b4 TedPlugin::FprocessAction
 const char * TedPlugin::FprocessAction( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    
    // send to simTed
@@ -938,7 +938,7 @@ const char * TedPlugin::FprocessAction( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066b7d8 TedPlugin::FsetFlags
 const char * TedPlugin::FsetFlags( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    // process the flags
    if( !FsetFlagVal( argc, argv ) )
       return( TED_ERROR );
@@ -949,7 +949,7 @@ const char * TedPlugin::FsetFlags( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066b80c TedPlugin::FclearFlags
 const char * TedPlugin::FclearFlags( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    // process the flags
    if( !FsetFlagVal( argc, argv ) )
       return( TED_ERROR );
@@ -960,7 +960,7 @@ const char * TedPlugin::FclearFlags( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066b840 TedPlugin::FtoggleFlags
 const char * TedPlugin::FtoggleFlags( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    // process the flags
    if( !FsetFlagVal( argc, argv ) )
       return( TED_ERROR );
@@ -1001,7 +1001,7 @@ const char * TedPlugin::FlistCommands( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066b990 TedPlugin::FsetUndoLimit
 const char * TedPlugin::FsetUndoLimit( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int limit = atoi( argv[1] );
    simTed->setUndoLimit( limit );
@@ -1010,7 +1010,7 @@ const char * TedPlugin::FsetUndoLimit( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066b9c8 TedPlugin::FaddNamedSelection
 const char * TedPlugin::FaddNamedSelection( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    if( argc > 1 )
       return( simTed->addNamedSelection( argv[1] ) ? 0 : TED_ERROR );
    else
@@ -1029,7 +1029,7 @@ const char * TedPlugin::FaddNamedSelection( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066ba60 TedPlugin::FremoveNamedSelection
 const char * TedPlugin::FremoveNamedSelection( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    // check if need to create list
    if( argc > 1 )
       return( simTed->removeNamedSelection( argv[1] ) ? 0 : TED_ERROR );
@@ -1045,7 +1045,7 @@ const char * TedPlugin::FremoveNamedSelection( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066bae4 TedPlugin::FselectNamedSelection
 const char * TedPlugin::FselectNamedSelection( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    // check if need to create list
    if( argc > 1 )
       return( simTed->selectNamedSelection( argv[1] ) ? 0 : TED_ERROR );
@@ -1071,7 +1071,7 @@ const char * intToStr(int d)
 
 //@WRITTEN 0x0066bb84 TedPlugin::FgetMaterialCount
 const char * TedPlugin::FgetMaterialCount(int argc, const char * argv[])
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    TSMaterialList * matList = simTed->getMaterialList();
    if(matList)
@@ -1082,7 +1082,7 @@ const char * TedPlugin::FgetMaterialCount(int argc, const char * argv[])
 
 //@WRITTEN 0x0066bba0 TedPlugin::FgetMaterialName
 const char * TedPlugin::FgetMaterialName(int argc, const char * argv[])
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    // get the material list
    TSMaterialList * matList = simTed->getMaterialList();
@@ -1101,7 +1101,7 @@ const char * TedPlugin::FgetMaterialName(int argc, const char * argv[])
 
 //@WRITTEN 0x0066bc20 TedPlugin::FgetMaterialIndex
 const char * TedPlugin::FgetMaterialIndex( int, const char ** )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    return(intToStr(simTed->getMaterialIndex()));
 }
 
@@ -1109,7 +1109,7 @@ const char * TedPlugin::FgetMaterialIndex( int, const char ** )
 
 //@WRITTEN 0x0066bc34 TedPlugin::FselectMaterial
 const char * TedPlugin::FselectMaterial( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    int val = 0;
    
    // check if need to make list of the materials
@@ -1175,7 +1175,7 @@ const char * TedPlugin::FselectMaterial( int argc, const char *argv[] )
 // copy the selection
 //@WRITTEN 0x0066bec4 TedPlugin::Fcopy
 const char * TedPlugin::Fcopy( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    
    return( simTed->processAction( "copy" ) ? 0 : TED_ERROR  );
@@ -1184,7 +1184,7 @@ const char * TedPlugin::Fcopy( int argc, const char *argv[] )
 // paste the selection
 //@WRITTEN 0x0066bee4 TedPlugin::Fpaste
 const char * TedPlugin::Fpaste( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    UInt8 val = SimTed::Material | SimTed::Height;
    
    // check the param
@@ -1268,7 +1268,7 @@ const char * TedPlugin::FloadPalette( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c0b4 TedPlugin::FassignMatList
 const char * TedPlugin::FassignMatList( int argc, const char *argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
 	argc;
    
    // load up the material list
@@ -1285,7 +1285,7 @@ const char * TedPlugin::FassignMatList( int argc, const char *argv[] )
 
 //@WRITTEN 0x0066c0f0 TedPlugin::FloadMatList
 const char * TedPlugin::FloadMatList( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    const char * name;
    
    if( argc == 1 )
@@ -1327,7 +1327,7 @@ const char * TedPlugin::Ffocus( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c1d0 TedPlugin::Funfocus
 const char * TedPlugin::Funfocus( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
 
    SimLoseFocusEvent::post( simTed );
@@ -1337,7 +1337,7 @@ const char * TedPlugin::Funfocus( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c230 TedPlugin::Fclose
 const char * TedPlugin::Fclose( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
 	argc, argv;
    
 	SimTerrain * terr = simTed->getTerrain();
@@ -1361,7 +1361,7 @@ const char * TedPlugin::Fclose( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c280 TedPlugin::Fnew
 const char * TedPlugin::Fnew( int argc, const char * argv[] )
-{ 
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor 
 //   console->addVariable( currFile, TEDPREFIX "currFile", this );
 //   
 //   const char fnname[] = PREFIX "newTedFile";
@@ -1421,7 +1421,7 @@ const char * TedPlugin::Fnew( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c284 TedPlugin::Fsave
 const char * TedPlugin::Fsave( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argv;
    
    // make sure there is a terrain to save
@@ -1566,7 +1566,7 @@ bool TedPlugin::listBoxShow( ToolPlugin::ListBox& lbox )
 
 //@WRITTEN 0x0066c718 TedPlugin::FforceTerrainType
 const char * TedPlugin::FforceTerrainType( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    
    LSMapper *ls = simTed->getLSMapper();
@@ -1602,7 +1602,7 @@ const char * TedPlugin::FforceTerrainType( int argc, const char * argv[] )
 // set teh terrain type variable
 //@WRITTEN 0x0066c7fc TedPlugin::FsetTerrainType
 const char * TedPlugin::FsetTerrainType( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    int val;
    // check if should get a listing
    if( argc == 1 )
@@ -1644,14 +1644,14 @@ const char * TedPlugin::FsetTerrainType( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066c8ec TedPlugin::FgetTerrainType
 const char * TedPlugin::FgetTerrainType( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    return( avar( "%d", simTed->getTerrainType() ) );
 }
 
 //@WRITTEN 0x0066c904 TedPlugin::FlistNamedSelections
 const char * TedPlugin::FlistNamedSelections( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    int count = simTed->getNumNamedSelections();
    if( !count )
@@ -1694,7 +1694,7 @@ const char * TedPlugin::FsetStatusText( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066ca04 TedPlugin::FloadSelection
 const char * TedPlugin::FloadSelection( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    const char * name;
    
    if( argc == 1 )
@@ -1715,7 +1715,7 @@ const char * TedPlugin::FloadSelection( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066ca64 TedPlugin::FsaveSelection
 const char * TedPlugin::FsaveSelection( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    const char * name;
 
    if( argc == 1 )
@@ -1737,7 +1737,7 @@ const char * TedPlugin::FsaveSelection( int argc, const char * argv[] )
 // set the visibility of a frame around gridblocks
 //@WRITTEN 0x0066cac4 TedPlugin::FsetBlockOutline
 const char * TedPlugin::FsetBlockOutline( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    bool outline = boolify( argv[1] );
    simTed->setBlockOutline( outline );
@@ -1747,7 +1747,7 @@ const char * TedPlugin::FsetBlockOutline( int argc, const char * argv[] )
 // set the color of the frame that surrounds gridblocks
 //@WRITTEN 0x0066cae0 TedPlugin::FsetBlockFrameColor
 const char * TedPlugin::FsetBlockFrameColor( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    int col = atoi( argv[1] );
    if( col >= 256 )
@@ -1759,7 +1759,7 @@ const char * TedPlugin::FsetBlockFrameColor( int argc, const char * argv[] )
 // clears the pinmap for the current gridblock ( the one with the mouse in it )
 //@WRITTEN 0x0066cb10 TedPlugin::FclearPinMaps
 const char * TedPlugin::FclearPinMaps( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc; argv;
    simTed->clearPinMaps();
    return( 0 );
@@ -1768,7 +1768,7 @@ const char * TedPlugin::FclearPinMaps( int argc, const char * argv[] )
 // grab all the console variables and set the simted object up...
 //@WRITTEN 0x0066cb1c TedPlugin::FGetConsoleOptions
 const char * TedPlugin::FGetConsoleOptions( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    
    BitSet32 displayFlags;
@@ -1828,14 +1828,14 @@ const char * TedPlugin::FGetConsoleOptions( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066cfb4 TedPlugin::FgetNumActions
 const char * TedPlugin::FgetNumActions( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return( avar( "%d", simTed->getNumActions() ) );
 }
 
 //@WRITTEN 0x0066cfcc TedPlugin::FgetActionName
 const char * TedPlugin::FgetActionName( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    SimTed::TedAction action;
    if( !simTed->getActionInfo( atoi( argv[1] ), action ) )
@@ -1845,7 +1845,7 @@ const char * TedPlugin::FgetActionName( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066d04c TedPlugin::FisActionMouseable
 const char * TedPlugin::FisActionMouseable( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    SimTed::TedAction action;
    if( !simTed->getActionInfo( atoi( argv[1] ), action ) )
@@ -1855,7 +1855,7 @@ const char * TedPlugin::FisActionMouseable( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066d0d0 TedPlugin::FfloatSelection
 const char * TedPlugin::FfloatSelection( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    if( simTed->currentSelValid() )
       simTed->floatCurrent();
@@ -1864,7 +1864,7 @@ const char * TedPlugin::FfloatSelection( int argc, const char * argv[] )
 
 //@WRITTEN 0x0066d0f0 TedPlugin::FfloatPaste
 const char * TedPlugin::FfloatPaste( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    if( simTed->pasteBufferValid() )
    {
@@ -1877,7 +1877,7 @@ const char * TedPlugin::FfloatPaste( int argc, const char * argv[] )
 // this will mirror only the central block in a OneBlockMapsToAll grid pattern
 //@WRITTEN 0x0066d120 TedPlugin::FmirrorGridBlock
 const char * TedPlugin::FmirrorGridBlock( int argc, const char * argv[] )
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    if(!strlen(argv[1]))
       return(TED_ERROR);
    
@@ -1900,7 +1900,7 @@ const char * TedPlugin::FmirrorGridBlock( int argc, const char * argv[] )
 // apply's an action on all the terrain
 //@WRITTEN 0x0066d1bc TedPlugin::FterrainAction
 const char * TedPlugin::FterrainAction(int argc, const char * argv[])
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;
    if(!simTed->terrainAction(argv[1]))
       return(TED_ERROR);
@@ -1910,14 +1910,14 @@ const char * TedPlugin::FterrainAction(int argc, const char * argv[])
 // get's the currnet ted mouse action indices
 //@WRITTEN 0x0066d1e0 TedPlugin::FgetLButtonActionIndex
 const char * TedPlugin::FgetLButtonActionIndex(int argc, const char * argv[])
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return(avar("%d",simTed->getLButtonActionIndex()));
 }
 
 //@WRITTEN 0x0066d1f8 TedPlugin::FgetRButtonActionIndex
 const char * TedPlugin::FgetRButtonActionIndex(int argc, const char * argv[])
-{
+{   if( !simTed ) return( TED_ERROR );   // stable build: no editor
    argc;argv;
    return(avar("%d",simTed->getRButtonActionIndex()));
 }

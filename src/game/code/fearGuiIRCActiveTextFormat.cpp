@@ -30,7 +30,7 @@ GuiIRCActiveTextFormat::~GuiIRCActiveTextFormat()
 //@WRITTEN 0x004c4960 SimGui::GuiIRCActiveTextFormat::setClickAction
 void GuiIRCActiveTextFormat::setClickAction(const char *text)
 {
-   strcpy(action, text);
+   if (strlen(text) < sizeof(action)) strcpy(action, text); else action[0] = '\0';   // stable build: too long, no click
 }
 
 //@WRITTEN 0x004c4994 SimGui::GuiIRCActiveTextFormat::isClickable
@@ -49,7 +49,7 @@ void GuiIRCActiveTextFormat::setStateOver(bool over)
 void GuiIRCActiveTextFormat::onMouseDown(const Event &)
 {
    if (stateOver && action[0] != '\0')
-      Console->evaluatef(action);
+      Console->evaluate(action, false);   // stable build: not as a format
 }
 
 // Tribes' FGIRCActiveTextFormat::onRender, statement for statement: the border is a RectI temporary in the call.

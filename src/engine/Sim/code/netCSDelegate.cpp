@@ -415,6 +415,25 @@ static void translateTransportAddress(const char *src, char *dest)
       strcpy(dest, src);
 }
 
+// stable build: translateTransportAddress for a master-server list entry, reading no more than `avail` bytes
+// of the datagram and writing at most 255 characters and the terminator.  A 6-byte IP entry and a terminated
+// string shorter than 256 give the same text as before.
+static void translateTransportAddressBounded(const char *src, char *dest, int avail)
+{
+   if (avail >= 7 && src[0] == 0x6) {
+      translateTransportAddress(src, dest);
+      return;
+   }
+   int n = 0;
+   while (n < avail && n < 255 && src[n])
+   {
+      dest[n] = src[n];
+      n++;
+   }
+   dest[n] = '\0';
+#line 410
+}
+
 //------------------------------------------------------------------------------
 
 CSDelegate::PingEntry *CSDelegate::findPingEntry(const char *address, int no)
@@ -731,6 +750,13 @@ void CSDelegate::onGameInfoPacket(const char *transportAddress, BYTE *data, int 
          strcpy(gameInfo.address, transportAddress);
          gameInfo.key = packet->key;
          gameInfo.dataSize = datalen - Net::CSDelegate::Packet::BaseSize;
+         // stable build: the payload is held to GameInfo::data (a datagram may be 24 bytes longer than a
+         // packet a stock server sends), and a short datagram gives an empty one.
+         if (gameInfo.dataSize > (int) sizeof(gameInfo.data))
+            gameInfo.dataSize = sizeof(gameInfo.data);
+         if (gameInfo.dataSize < 0)
+            gameInfo.dataSize = 0;
+#line 728
          if (gameInfo.dataSize > 0)
          {
             memcpy(gameInfo.data, packet->data, gameInfo.dataSize);
@@ -778,9 +804,20 @@ void CSDelegate::onGameInfoPacket(const char *transportAddress, BYTE *data, int 
          char *name = "(no-name)";
          int motdLen = 0;
          char *motd = "(no-motd)";
+         // stable build: the name and motd lengths and the server count come from the datagram; each is held to
+         // the bytes the datagram holds (dataLen), so nothing is read past its end.  A stock master server's packet
+         // fits and reads as before; a cut-short one gives a shorter name or motd and a smaller count.
+         int dataLen = datalen - Net::CSDelegate::Packet::BaseSize;
+         if (dataLen < 0)
+            dataLen = 0;
+#line 775
          if (packet->packet_num == 1) {
             // capture master server name
-            nameLen = packet->data[byte++];
+            nameLen = (byte < dataLen) ? packet->data[byte] : 0;
+            byte++;
+            if (byte + nameLen > dataLen)
+               nameLen = (byte < dataLen) ? dataLen - byte : 0;
+#line 778
             if (nameLen > 0) {
                name = new char [nameLen + 1];
                memcpy(name, &(packet->data[byte]), nameLen);
@@ -788,7 +825,11 @@ void CSDelegate::onGameInfoPacket(const char *transportAddress, BYTE *data, int 
             }
             byte += nameLen;
             // capture message of the day
-            motdLen = packet->data[byte++];
+            motdLen = (byte < dataLen) ? packet->data[byte] : 0;
+            byte++;
+            if (byte + motdLen > dataLen)
+               motdLen = (byte < dataLen) ? dataLen - byte : 0;
+#line 786
             if (motdLen > 0) {
                motd = new char [motdLen + 1];
                memcpy(motd, &(packet->data[byte]), motdLen);
@@ -797,17 +838,30 @@ void CSDelegate::onGameInfoPacket(const char *transportAddress, BYTE *data, int 
             byte += motdLen;
          }
         
-         int numServers = int(packet->data[byte++]) << 8;
-         numServers +=  int(packet->data[byte++]);
+         int numServers = 0;
+         if (byte + 2 <= dataLen) {   // stable build: the count only when both its bytes are in the datagram
+            numServers = int(packet->data[byte]) << 8;
+            numServers +=  int(packet->data[byte + 1]);
+         }
+         byte += 2;
+#line 796
          Console->dbprintf(3, "SimNET: MS %s, packet %d of %d, %d servers",
             transportAddress, packet->packet_num, packet->packet_tot, numServers);
 
          // now add ping entries for the data we just received               
+         // stable build: the entries are read only up to the end of the datagram.  A 6-byte IP entry (length byte 6)
+         // cut short by the end ends the list; a text entry ("IP:1.2.3.4:29001", its first byte a letter and not a
+         // length) is copied up to its terminator or the end of the datagram.  The advance is stock's, for both.
+         BYTE *dataEnd = (BYTE *) packet + datalen;
+#line 800
          data = &(packet->data[byte]);
          char taBuf[256];
          while(numServers--)
          {
-            translateTransportAddress((char*)data, taBuf);
+            if (data >= dataEnd || (*data == 0x6 && data + 7 > dataEnd))
+               break;
+            translateTransportAddressBounded((char*)data, taBuf, dataEnd - data);
+#line 805
             data += *data + 1;
             bool noPing = FALSE;
             for (int i = 0; i < timedoutList.size(); i++)

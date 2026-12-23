@@ -804,7 +804,7 @@ YYDECL {
 	do {
 		YY_DEBUG(m_textmsg(1547, "<state %d, i = %d>\n", "I num1 num2"), CMDst, i);
 		if (i >= YYLMAX) {
-			YY_FATAL(m_textmsg(1548, "Token buffer overflow", "E"));
+			/* stable build: no YY_FATAL here, CMDout is NULL and its fprintf ended the game */
 			/* stable build: the retail path returned -2, a token the parser's tables do not
 			 * cover (a read past them: 0xC0000005 on a 4096+ character token in a test).  Flag it
 			 * and end the input; CMDConsole::evaluate drops the statements and reports it. */
@@ -1243,7 +1243,7 @@ unput(c)
 {
 #ifndef YY_PRESERVE
 	if (CMD_end >= YYLMAX) {
-		YY_FATAL(m_textmsg(1552, "Push-back buffer overflow", "E"));
+		gCMDScanOverflow = 1;	/* stable build: was YY_FATAL, see above */
 	} else {
 		if (CMD_end > CMDleng) {
 			CMDtext[CMDleng] = CMD_save;
@@ -1255,7 +1255,7 @@ unput(c)
 		CMD_save = (char) c;
 #else
 	if (CMD_push <= CMD_save) {
-		YY_FATAL(m_textmsg(1552, "Push-back buffer overflow", "E"));
+		gCMDScanOverflow = 1;	/* stable build: was YY_FATAL, see above */
 	} else {
 		*--CMD_push = c;
 #endif
@@ -1359,6 +1359,9 @@ static int getHexDigit(char c)
       return c - 'A' + 10;
    if(c >= 'a' && c <= 'f')
       return c - 'a' + 10;
+   if(c >= 'K' && c <= 'P')
+      return c - 'K' + 10;   // stable build: as the old expandEscape wrote 10 to 15
+#line 207
    return -1;
 }
 

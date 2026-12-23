@@ -211,7 +211,7 @@ Turret::Turret()
 void Turret::initTurretStateFields()
 {
    type |= TurretTypeMask;
-   definitionId      = 0;
+   definitionId      = 0; definition = 0;   // stable build: was left unset
    weaponArray = 0;
    currentTarget = 0;
    targetReserved      = 0;
@@ -359,7 +359,7 @@ bool Turret::processArguments( int argc, const char **argv )
       Console->printf( "Turret: one argment required (base tag)" );
       return false;
    }
-
+   if( !findTurretDefinition( atoi( argv[ 0 ] ) ) ) return false;   // stable build: no such turret
    bindShapeDefinition( atoi( argv[ 0 ] ) );
    type.set( SSTargetableObjectType );
    return true;
@@ -517,7 +517,7 @@ bool Turret::onAdd()
 //@WRITTEN 0x0044489c Turret::onRemove
 void Turret::onRemove()
 {
-   if( weaponArray )
+   if( weaponArray && definition )   // stable build: never set up
    {
       for( Int32 i = 0; i < definition->mountCount; i++ )
       {
@@ -647,10 +647,21 @@ bool Turret::onSimMessageEvent( const SimMessageEvent *event )
    {
       case 0:
       {
+         // stable build: the 1999 Bayes-net editor (a developer tool) opens only when $Debug::bayesEditor is true
+         // (default false; true = 1.004).  A turret given message 0 no longer opens the window (which ended the
+         // game).  With the switch on, a missing client manager or canvas (a dedicated
+         // server) skips the window instead of faulting.
+         if( !Console->getBoolVariable( "$Debug::bayesEditor", false ) )
+            break;
+         SimManager *clientManager = SimGame::get()->getManager( SimGame::CLIENT );
+         GWWindow *canvas = clientManager ?
+            dynamic_cast<GWWindow *>( clientManager->findObject( "simCanvas" ) ) : NULL;
+         if( !canvas )
+            break;
+#line 644
          BayWatch *window = new BayWatch;
          manager->addObject( window );
-         SimManager *clientManager = SimGame::get()->getManager( SimGame::CLIENT );
-         GWWindow *canvas = dynamic_cast<GWWindow *>( clientManager->findObject( "simCanvas" ) );
+#line 648
          window->create( canvas, false );
          break;
       }
@@ -1118,18 +1129,44 @@ void Turret::unpackUpdate( Net::GhostManager *gm, BitStream *stream )
       // stable build: a turret definition this client does not hold is an invalid packet (onAdd binds it with no
       // NULL test); 0 and below stay unbound as before
       if( definitionId > 0 && !findTurretDefinition( definitionId ) )
+      {
          Net::setLastError( "Invalid packet." );
+         return;                        // stable build: the rest is not read (a create's weapon array does not exist yet)
+      }
    }
 #line 1104
 
    if( rebuildMounts )
       initVehicleComponentsAndNodes();
 
+   // stable build: the loadout and part-damage groups need the weapon array, which onAdd creates, so a
+   // create (or any update) that sets either flag while there is none is an invalid packet.  A stock server
+   // never does: packUpdate clears both groups from the mask that carries the definition (a create's), and
+   // sends them in a later update.
+#line 1108
    if( stream->readFlag() )
+   {
+      if( weaponArray == 0 )
+      {
+         Net::setLastError( "Invalid packet." );
+         return;
+      }
+#line 1109
       weaponArray->unpackWeaponLoadout( stream );
+   }
+#line 1110
 
    if( stream->readFlag() )
+   {
+      if( weaponArray == 0 )
+      {
+         Net::setLastError( "Invalid packet." );
+         return;
+      }
+#line 1112
       weaponArray->unpackPartDamageValues( stream );
+   }
+#line 1113
 
    if( stream->readFlag() )
    {
@@ -1416,6 +1453,13 @@ void Turret::setTarget( SimObjectId id )
    }
    if( target && ( target->getType() & SSShapeGroupObjectType ) )
       target = (SimObject *) ( (ShapeGroupRep *) target )->findHighestPriorityChild();
+   // stable build: the link below is made only when the target answers the 0x494
+   // query, and every vehicle's processQuery answers false once it is removed (Herc/Tank/Flyer::processQuery
+   // isRemoved). 1.004 then kept currentTarget with no delete-notify link, so nothing cleared it when the object
+   // was freed. A removed target is taken as none, as Vehicle::setTrackedTarget already does.
+   if( target && target->isRemoved() )
+      target = 0;
+#line 1399
 
    if( target != currentTarget )
    {
@@ -2137,7 +2181,7 @@ Int32 lookupTurretOrderByName( const char *name )
 //@WRITTEN 0x00447e10 turretOrderCommand
 void turretOrderCommand( CMDConsole *console, int argc, const char *argv[] )
 {
-   SimManager *serverManager = SimGame::get()->getManager( SimGame::SERVER );
+   SimManager *serverManager = SimGame::get()->getManager( SimGame::SERVER );   const char *given[ 8 ]; if( argc < 8 ) { for( int i = 0; i < 8; i++ ) given[ i ] = i < argc ? argv[ i ] : ""; argv = given; }   // stable build: 1.004 reads argv[ 3 ] to [ 5 ] without asking argc; a value left out is empty text (off, 0), not what the array held
    SimObject *primary = serverManager->findObject( argv[ 1 ] );
    if( primary == 0 )
    {

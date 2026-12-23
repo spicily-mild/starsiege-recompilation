@@ -831,8 +831,8 @@ void stripDisallowedLoadout( SimManager *manager, Vehicle *vehicle, bool quiet )
 void onPlayerAdd(PlayerManager *pm, UInt32 clientId, const char *name, const char *squad, char team, size_t blobLen,
                  void *blob, bool autoDrop)
 {
-   char nameEsc[80];
-   char squadEsc[80];
+   char nameEsc[1100];   // stable build: was 80; 22 letters above 127 take 88 (\xNN each)
+   char squadEsc[1100];
 
    expandEscape(nameEsc, name);
    expandEscape(squadEsc, squad);
@@ -2611,11 +2611,11 @@ MissionEndNotifyEvent::MissionEndNotifyEvent( Int32 managerId, const char *msg )
    type = MissionEndNotifyEventType;
    flags.set( Guaranteed );
    flags.set( Ordered );
-   UInt8 len = msg ? strlen( msg ) : 0;
+   message = 0; UInt8 len = msg ? min( (int) strlen( msg ), 255 ) : 0;   // stable build: the length is one byte
    if( len )
    {
       message = new char[ len + 1 ];
-      strcpy( message, msg );
+      strncpy( message, msg, len ); message[ len ] = 0;
    }
    address.set( PlayerManagerId, managerId );
 }
@@ -2683,6 +2683,11 @@ void PlayerSuicideEvent::unpack( SimManager *manager, Net::PacketStream *ps, Bit
 {
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &senderManagerId );
+   // stable build: a stock client sends its own manager id here (postSuicideEvent; the arm destroys the vehicle of the rep it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && senderManagerId != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 7894
 }
 
 // SimEvent::pack; write(4, &senderManagerId): 32 bits.
@@ -2735,6 +2740,11 @@ void PlayerSelectVehicleEvent::unpack( SimManager *manager, Net::PacketStream *p
 {
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &context );
+   // stable build: a stock client sends its own manager id here (postPlayerSelectVehicleEventFromDepot; the arm stores the loadout of the rep it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && context != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 7946
    if( bstream->readFlag() )
    {
       payloadLen = bstream->readInt( 8 );
@@ -2830,6 +2840,11 @@ void PlayerInfoEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStr
 {
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &playerId );
+   // stable build: a stock client sends its own manager id here (sendPlayerInfo; the arm sets the squad and team of the rep it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && playerId != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 8037
    UInt8 len;
    bstream->read( &len );
    readBoundedText( bstream, len, name, sizeof( name ) );
@@ -3026,6 +3041,11 @@ void PlayerReadyEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitSt
 {
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &playerId );
+   // stable build: a stock client sends its own manager id here (postEventToPeerManager; the arm readies and spawns the rep it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && playerId != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 8220
    bstream->read( &ready );
    bstream->read( &refusalCode );
 }
@@ -3233,6 +3253,11 @@ void ScoreInfoRequestEvent::unpack( SimManager *manager, Net::PacketStream *ps,
    // The exact mirror of pack, in the same order.
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &clientId );
+   // stable build: a stock client sends its own manager id here (requestScoreInfo; the arm sends the board to the id it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && clientId != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 8394
    Int32 mode;
    bstream->read( &mode );
    requestKind = mode;
@@ -3404,6 +3429,14 @@ void CDAudioCommandEvent::unpack( SimManager *manager, Net::PacketStream *ps, Bi
    SimEvent::unpack( manager, ps, bstream );
    bstream->read( &command );
    bstream->read( &count );
+   // stable build: tracks holds 64 (a stock sender's count comes from a list of at most 64); a count outside
+   // 0..64 is dropped like readBoundedBytes drops a length: the entries are skipped and the list is empty.
+   if( count < 0 || count > 64 )
+   {
+      bstream->skipBytes( count >= 0 && count <= 0x1fffffff ? count * 4 : -1 );
+      count = 0;
+   }
+#line 8545
    for( Int32 i = 0; i < count; i++ )
       bstream->read( &tracks[ i ] );
    address.set( PlayerManagerId );
@@ -3440,6 +3473,11 @@ void PreLoadEvent::unpack( SimManager *manager, Net::PacketStream *ps, BitStream
 #line 8579
    name[ len ] = 0;
    bstream->read( &managerId );
+   // stable build: a stock client sends its own manager id here (postPreloadRequest; the arm sends the list to the id it names); a server takes no other,
+   // since the connection already names the sender.  A mismatch at a server is an invalid packet.
+   if( ps && managerId != (Int32) ps->getId() && !verifyNotServer( manager ) )
+      return;
+#line 8581
    address.set( PlayerManagerId );
 }
 

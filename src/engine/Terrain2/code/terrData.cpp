@@ -217,6 +217,11 @@ TerrainFile::TerrainFile()
 TerrainFile::~TerrainFile()
 {
    flushCache();
+   // stable build: gridToTerr.cpp makes two blocks, the middle one and the edge one (all others). 1.004 deleted only
+   // the edge one: about 1.2 MB were lost at each map load. The edge block borrows the middle one's light map and does not free it.
+   if (blockMap[1][1] != blockMap[0][0])
+      delete blockMap[1][1];
+#line 220
    delete blockMap[0][0];
 }
 
