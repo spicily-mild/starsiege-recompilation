@@ -1,0 +1,4 @@
+#!/bin/sh
+# The tool is the one beside this launcher, whatever the current directory is.
+root="$(dirname "$(dirname "$(readlink -f "$0")")")"
+exec env PYTHONPATH="$root" PYTHONSAFEPATH=1 python3 -m ssm.cli "$@"

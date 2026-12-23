@@ -1,0 +1,66 @@
+{
+ "exe": "reference/exe/Starsiege_1003_ssp.exe",
+ "src": "src",
+ "include": [
+  "engine/console/inc",
+  "engine/Core/inc",
+  "engine/Dgfx/inc",
+  "engine/DirectX/inc",
+  "engine/DNet/inc",
+  "game/inc",
+  "engine/inc",
+  "engine/common/Sim/Inc",
+  "engine/Interior/inc",
+  "engine/Landscape/Inc",
+  "engine/Ml/Inc",
+  "engine/SimGui/inc",
+  "engine/Sim/inc",
+  "engine/SimObjects/Inc",
+  "engine/Ted/Inc",
+  "engine/Terrain2/inc",
+  "engine/Terrain/Inc",
+  "engine/Ts3/Inc",
+  "engine/Window/Inc",
+  "engine/common/AI/Inc",
+  "engine/common/VolumeCommon/inc",
+  "engine/common/VolumeEdit/inc"
+ ],
+ "flags": "-5 -O2 -a4 -f- -ff -k- -x- -pr -Jg -V -P -tWE -DBORLAND -DSTRICT -DEXPORT= -DWIN32 -w- -v -vi",
+ "bc": "/path/to/BC5",
+ "wine_template": "/path/to/wine-prefix",
+ "kuna": "/path/to/kuna/decompiler/target/release/kuna",
+ "libs": [
+  ".tools/darkstar/rbgfx.lib",
+  ".tools/darkstar/rbgfxio.lib",
+  ".tools/darkstar/rbml.lib",
+  ".tools/darkstar/rbterr.lib",
+  ".tools/darkstar/rbts3.lib",
+  ".tools/darkstar/rbCommon.lib",
+  "/path/to/BC5/LIB/cw32mt.lib",
+  "/path/to/BC5/LIB/c0w32.obj"
+ ],
+ "resources": [
+  "game/res/starsiege.rc",
+  "engine/Landscape/code/LSDlg.rc",
+  "engine/common/AI/Code/BayWatch.rc",
+  "engine/Ted/res/ted.rc",
+  "engine/SimObjects/Code/toolPlugin.RC"
+ ],
+ "after": {
+  "game/code/ssActiveArray.cpp": "game/code/ssGuiChatController.cpp"
+ },
+ "exclude": [
+  "ssTest"
+ ],
+ "state": "state",
+ "functions": "ghidra_functions.txt",
+ "builds": {
+  "1004": {
+   "exe": "reference/exe/Starsiege_1004_ssp.exe",
+   "flags+": "-DSTARSIEGE_VERSION=1004",
+   "state": "builds/1004/state",
+   "functions": "",
+   "order": "builds/1004/link.order"
+  }
+ }
+}

@@ -1,0 +1,268 @@
+old_verdict	old_score	orig_va	function	file	insns	old_image_diff_all/outside_operands	code_in_old_image	why_the_old_table_differs
+STRUCTURAL	-	0x00401218	deleteStaleDataFiles	game/code/main	45/45	-	yes	never byte-compared: static:main
+STRUCTURAL	-	0x00406870	ssOrbClampToWindow	game/code/ssCameraOrbit	31/31	-	yes	never byte-compared: static:ssCameraOrbit
+STRUCTURAL	-	0x00408bb0	ssEasyAxisSample	game/code/ssCameraEvents	7/7	-	yes	never byte-compared: static:ssCameraEvents
+STRUCTURAL	-	0x00410120	ssFindOrCreateThermalTypeRow	game/code/ssDatPlugin	38/47	-	yes	never byte-compared: static:ssDatPlugin
+STRUCTURAL	-	0x004103cc	ssFindOrCreateRepairTypeRow	game/code/ssDatPlugin	47/47	-	yes	never byte-compared: static:ssDatPlugin
+STRUCTURAL	-	0x00410478	ssLookupDataStore	game/code/ssDataStore	4/4	-	yes	never byte-compared: static:ssDataStore
+STRUCTURAL	-	0x00410d30	ssFindOrCreateCloakTypeRow	game/code/ssDatPlugin	47/47	-	yes	never byte-compared: static:ssDatPlugin
+STRUCTURAL	-	0x0041a9cc	ssBuildMaskCombinationTable	game/code/ssServerCommands	70/72	-	yes	never byte-compared: static:ssServerCommands
+UNKNOWN	-	0x0041d5e8	PlayerManager::copyScoreboardNamesForEvent	game/code/PlayerManager	25/25	11/0	yes	trace-point row (site 0x0041d5e8 score-row-history.json), not a function comparison
+UNKNOWN	-	0x0041e078	onPlayerAdd	game/code/ssShippedPlayerAdd	624/624	209/0	yes	trace-point row (site 0x0041e078 scoring-tally.json), not a function comparison
+STRUCTURAL	-	0x004236f0	_TEXT+0x3794	game/code/PlayerManager	45/45	-	yes	never byte-compared: static:PlayerManager
+STRUCTURAL	-	0x00427630	ssAssignAiWaypointOrPathTarget	game/code/aiOrderChatter	37/37	-	yes	never byte-compared: static:aiOrderChatter
+UNKNOWN	-	0x00427970	ssSetAiTargetObjectWithParams	game/code/partDetach	24/24	6/0	yes	trace-point row (site 0x00427970 r12b.json), not a function comparison
+STRUCTURAL	-	0x0042902c	ssAiTraceLineOfFireAtAngle	game/code/aiManeuverFiring	55/55	-	yes	never byte-compared: static:aiManeuverFiring
+UNKNOWN	-	0x0042a844	ssAiPushPreviousTaskTarget	game/code/ssAiManeuver	13/13	2/0	yes	trace-point row (site 0x0042a844 pin-h5.json), not a function comparison
+UNKNOWN	-	0x0042a844	ssAiPushPreviousTaskTarget	game/code/ssAiManeuver	13/13	2/0	yes	trace-point row (site 0x0042a844 r11b.json), not a function comparison
+UNKNOWN	-	0x0042a844	ssAiPushPreviousTaskTarget	game/code/ssAiManeuver	13/13	2/0	yes	trace-point row (site 0x0042a844 r12b.json), not a function comparison
+UNKNOWN	-	0x0042a844	ssAiPushPreviousTaskTarget	game/code/ssAiManeuver	13/13	2/0	yes	trace-point row (site 0x0042a844 r13h5.json), not a function comparison
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	2/0	yes	trace-point row (site 0x0042b840 pin-h5.json), not a function comparison
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	61/57	yes	trace-point row (site 0x0042b843 pin-h5.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	2/0	yes	trace-point row (site 0x0042b840 r12b.json), not a function comparison
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	2/0	yes	trace-point row (site 0x0042b843 r12b.json), not a function comparison
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	2/0	yes	trace-point row (site 0x0042b840 r13h5.json), not a function comparison
+UNKNOWN	-	0x0042b840	ssHcClearTaskOnTargetDeleted	game/code/hercTaskTarget	22/22	2/0	yes	trace-point row (site 0x0042b843 r13h5.json), not a function comparison
+UNKNOWN	-	0x0042b880	ssApplyTaskCommandEvent	game/code/partDetach	58/58	22/0	yes	trace-point row (site 0x0042b880 r12b.json), not a function comparison
+STRUCTURAL	-	0x0042ec0c	ssFiFlyerDefinitionTableAdd	game/code/ssFlyerInit	14/14	-	yes	never byte-compared: static:ssSquadOrder
+UNKNOWN	-	0x0043c590	Flyer::advanceAnimationDirectional	game/code/flyerAnimation	18/18	6/0	yes	trace-point row (site 0x0043c590 r11b.json), not a function comparison
+UNKNOWN	-	0x0043c5d8	Flyer::advanceExtraAnimationThreads	game/code/flyerAnimation	25/25	3/0	yes	trace-point row (site 0x0043c5d8 r11b.json), not a function comparison
+STRUCTURAL	-	0x00449190	MemoryError	game/code/memory	10/10	-	no	never byte-compared: static:memory
+STRUCTURAL	-	0x004491c8	countNextBits	game/code/memory	18/18	-	yes	never byte-compared: static:memory
+STRUCTURAL	-	0x004491ec	countBits	game/code/memory	7/7	-	yes	never byte-compared: static:memory
+UNKNOWN	-	0x0044ac10	Projectile::onDeleteNotify	game/code/ssShippedProjectile	8/8	3/0	yes	trace-point row (site 0x0044ac10 n1tgt.json), not a function comparison
+UNKNOWN	-	0x0044ac10	Projectile::onDeleteNotify	game/code/ssShippedProjectile	8/8	3/0	yes	trace-point row (site 0x0044ac10 n1track.json), not a function comparison
+UNKNOWN	-	0x0044ac10	Projectile::onDeleteNotify	game/code/ssShippedProjectile	8/8	3/0	yes	trace-point row (site 0x0044ac10 n1trackdel.json), not a function comparison
+UNKNOWN	-	0x0044ac34	Projectile::setTargetObject	game/code/ssShippedProjectile	137/137	18/0	yes	trace-point row (site 0x0044ac34 n1tgt.json), not a function comparison
+UNKNOWN	-	0x0044ac34	Projectile::setTargetObject	game/code/ssShippedProjectile	137/137	18/0	yes	trace-point row (site 0x0044ac34 n1track.json), not a function comparison
+UNKNOWN	-	0x0044ac34	Projectile::setTargetObject	game/code/ssShippedProjectile	137/137	18/0	yes	trace-point row (site 0x0044ac34 n1trackdel.json), not a function comparison
+UNKNOWN	-	0x0044de5c	Projectile::expiryValidity	game/code/ssShippedProjectile	29/29	92/72	yes	trace-point row (site 0x0044de5c n1track.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x0044de5c	Projectile::expiryValidity	game/code/ssShippedProjectile	29/29	92/72	yes	trace-point row (site 0x0044de5c n1trackdel.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x0044e1ec	Projectile::onRemove	game/code/ssShippedProjectile	23/23	11/0	yes	trace-point row (site 0x0044e1ec n1tgt.json), not a function comparison
+UNKNOWN	-	0x0044e1ec	Projectile::onRemove	game/code/ssShippedProjectile	23/23	11/0	yes	trace-point row (site 0x0044e1ec n1track.json), not a function comparison
+UNKNOWN	-	0x0044e1ec	Projectile::onRemove	game/code/ssShippedProjectile	23/23	11/0	yes	trace-point row (site 0x0044e1ec n1trackdel.json), not a function comparison
+STRUCTURAL	-	0x00450854	ssSmokePuffLoadShapeAndThread	game/code/ssSmokePuff	78/78	-	yes	never byte-compared: static:ssSmokePuff
+STRUCTURAL	-	0x00450b9c	ssPreLoadCoreShapes	game/code/ssServerCommands	16/16	-	yes	never byte-compared: static:ssServerCommands
+DIFFERS	D158	0x00452248	StaticShape::unloadingResources	game/code/ssShapeObject	48/48	102/94	no	scored D158 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	-	0x00455d20	ssShapeHasPairWithKey	game/code/ssShapeObject	23/23	-	yes	never byte-compared: static:ssShapeObject
+DIFFERS	D52	0x00462e70	SSTimerSet::addObject	game/code/ssInitializeServer	24/24	42/39	no	scored D52 on the old image; our object's code is not in that image (source changed after it was linked)
+UNKNOWN	-	0x004643d8	Damage::resetWeaponChargeState	game/code/ssVehicleTick	91/91	14/0	yes	trace-point row (site 0x004643d8 pin-h5.json), not a function comparison
+UNKNOWN	-	0x004643d8	Damage::resetWeaponChargeState	game/code/ssVehicleTick	91/91	14/0	yes	trace-point row (site 0x004643d8 r16lethal.json), not a function comparison
+STRUCTURAL	D2	0x00464bdc	Damage::printArmorAndShieldStatus	game/code/ssDamageCtor	94/96	27/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D2	0x00464cf0	ESDamage::buildPartContainsDescription	game/code/ssPartDestruction	133/133	28/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00464e98	ssAllocEntryByteArray	game/code/ssDamageEntries	14/14	-	no	never byte-compared: obj:ssDamageEntries
+STRUCTURAL	-	0x00466d88	ssShieldClampScaledIndexToCount	game/code/ssJoinEvents	18/18	-	yes	never byte-compared: static:ssJoinEvents
+DIFFERS	D287	0x004677cc	ssHandleSubsystemToggleEvent	game/code/ssSubsystemToggle	65/65	189/134	no	scored D287 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	-	0x00467d94	ssApplySubsystemStateFlags	game/code/ssJoinEvents	123/123	-	yes	never byte-compared: static:ssJoinEvents
+STRUCTURAL	-	0x00467f60	ssUnpackSubsystemStateFlags	game/code/ssJoinEvents	151/151	-	yes	never byte-compared: static:ssJoinEvents
+STRUCTURAL	-	0x0046828c	ssFindOrCreateModulatorTypeRow	game/code/ssDatPlugin	47/47	-	yes	never byte-compared: static:ssDatPlugin
+STRUCTURAL	-	0x004683d0	ssFindOrCreateAmplifierTypeRow	game/code/ssDatPlugin	47/47	-	yes	never byte-compared: static:ssDatPlugin
+UNKNOWN	-	0x00468f80	Vehicle::<dtor>	game/code/ssVehicleShipped	249/249	820/649	yes	trace-point row (site 0x00468f80 r11b.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x00468f80	Vehicle::<dtor>	game/code/ssVehicleShipped	249/249	134/0	yes	trace-point row (site 0x00468f80 r12d.json), not a function comparison
+UNKNOWN	-	0x0046ba90	Vehicle::onRemove	game/code/ssVehicleShipped	103/103	49/0	yes	trace-point row (site 0x0046ba90 r11b.json), not a function comparison
+UNKNOWN	-	0x0046ba90	Vehicle::onRemove	game/code/ssVehicleShipped	103/103	49/0	yes	trace-point row (site 0x0046ba90 r11b.json), not a function comparison
+UNKNOWN	-	0x0046ba90	Vehicle::onRemove	game/code/ssVehicleShipped	103/103	49/0	yes	trace-point row (site 0x0046ba90 r12d.json), not a function comparison
+UNKNOWN	-	0x004710c8	ssUpdateSensorContactsAndEffects	game/code/ssTriggerCommand	96/96	19/0	yes	trace-point row (site 0x004710c8 r13h1.json), not a function comparison
+UNKNOWN	-	0x004710c8	ssUpdateSensorContactsAndEffects	game/code/ssTriggerCommand	96/96	19/0	yes	trace-point row (site 0x004710c8 r18h1.json), not a function comparison
+UNKNOWN	-	0x004710c8	ssUpdateSensorContactsAndEffects	game/code/ssTriggerCommand	96/96	19/0	yes	trace-point row (site 0x004710c8 r20upd.json), not a function comparison
+UNKNOWN	-	0x00471318	ssPdResolveCurrentTargetId	game/code/ssPartDestruction	54/54	5/0	yes	trace-point row (site 0x00471318 scoring-tally.json), not a function comparison
+UNKNOWN	-	0x00471318	ssPdResolveCurrentTargetId	game/code/ssPartDestruction	54/54	153/145	yes	trace-point row (site 0x0047133d scoring-tally.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x00471318	ssPdResolveCurrentTargetId	game/code/ssPartDestruction	54/54	150/143	yes	trace-point row (site 0x0047139d scoring-tally.json), not a function comparison; its rebuilt address is not this function's start
+UNKNOWN	-	0x004790b8	ssPdNotifyPlayerRemoved	game/code/ssPartDestruction	57/57	27/0	yes	trace-point row (site 0x004790b8 scoring-tally.json), not a function comparison
+STRUCTURAL	-	0x0047aa40	ssAnimHeadingFromQuaternion	game/code/ssAnimSequence	7/7	-	yes	never byte-compared: static:ssAnimSequence
+STRUCTURAL	-	0x0047adb4	ssVehicleWeaponArrayCount	game/code/ssSquadOrder	10/10	-	yes	never byte-compared: static:ssSquadOrder
+DIFFERS	D11	0x0047be38	%VectorPtr$tp13Vehicle::Order%::push_back	game/code/ssVehicleShipped	2/2	6/2	no	scored D11 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	-	0x0048074c	ssEcmEnabledAndPositive	game/code/ssVehiclePack	15/15	-	yes	never byte-compared: static:ssVehiclePack
+STRUCTURAL	-	0x00480790	ssThermalEnabledAndPositive	game/code/ssVehiclePack	15/15	-	yes	never byte-compared: static:ssVehiclePack
+STRUCTURAL	-	0x00483ed4	drawVehicleRenderBounds	game/code/ssVehicleRenderImage	194/194	-	yes	never byte-compared: static:ssVehicleRenderImage
+STRUCTURAL	-	0x00485a70	ssNavWorldToGridCoords	game/code/ssNavigation	32/32	-	yes	never byte-compared: static:ssNavigation
+STRUCTURAL	-	0x00489dac	ESBeam::<ctor>	game/code/ssBeam	56/56	-	yes	never byte-compared: map-ambiguous:2
+STRUCTURAL	-	0x00489e74	ESBeam::<ctor>	game/code/ssBeam	16/16	-	yes	never byte-compared: map-ambiguous:2
+STRUCTURAL	-	0x0049058c	ssFlyAxisSample	game/code/ssCameraFly	7/7	-	yes	never byte-compared: static:ssCameraFly
+STRUCTURAL	-	0x00491eec	ssFlyProjectComposed	game/code/ssCameraFly	17/17	-	yes	never byte-compared: static:ssCameraFly
+STRUCTURAL	-	0x00496780	ssWaSetMountedItem	game/code/ssWeaponArray	119/120	-	yes	never byte-compared: static:ssWeaponArray
+UNKNOWN	-	0x004969d8	ssSNFireMountIfReady	game/code/ssSensorNet	91/91	2/0	yes	trace-point row (site 0x004969d8 n1tgt.json), not a function comparison
+UNKNOWN	-	0x004969d8	ssSNFireMountIfReady	game/code/ssSensorNet	91/91	2/0	yes	trace-point row (site 0x004969d8 n1track.json), not a function comparison
+UNKNOWN	-	0x004969d8	ssSNFireMountIfReady	game/code/ssSensorNet	91/91	2/0	yes	trace-point row (site 0x004969d8 n1trackdel.json), not a function comparison
+STRUCTURAL	-	0x00497cfc	ssSNUpdateWeaponGroupCooldown	game/code/ssSensorNet	73/73	-	yes	never byte-compared: static:ssSensorNet
+STRUCTURAL	-	0x004985c8	ssPackAndClearPendingCommand	game/code/ssJoinEvents	16/16	-	yes	never byte-compared: static:ssJoinEvents
+STRUCTURAL	-	0x004985fc	ssReadStateBitsAndFlag	game/code/ssJoinEvents	33/33	-	yes	never byte-compared: static:ssJoinEvents
+STRUCTURAL	-	0x00499440	ssWeaponMarkInstanced	game/code/ssWeaponArray	2/2	-	yes	never byte-compared: static:ssWeaponArray
+STRUCTURAL	-	0x00499aec	ssWeaponSetVehicleId	game/code/ssWeaponArray	2/2	-	no	never byte-compared: static:ssWeaponArray
+STRUCTURAL	-	0x00499af0	ssWeaponRegisterMountCallbackEntry	game/code/ssWeaponArray	24/24	-	yes	never byte-compared: static:ssWeaponArray
+STRUCTURAL	-	0x00499b34	ssWeaponRemoveMountCallbackEntry	game/code/ssWeaponArray	18/18	-	yes	never byte-compared: static:ssWeaponArray
+DIFFERS	D1760	0x0049b1dc	ssIcEvaluateTargetRangeAndArc	game/code/ssIntercept	353/353	1207/1115	no	scored D1760 on the old image; our object's code is not in that image (source changed after it was linked)
+DIFFERS	D1221	0x0049b9e0	ssIcIntegrateTimedValue	game/code/ssIntercept	219/219	701/567	no	scored D1221 on the old image; our object's code is not in that image (source changed after it was linked)
+UNKNOWN	-	0x0049c568	Herc::<dtor>	game/code/ssHercObject	40/40	13/0	yes	trace-point row (site 0x0049c568 r12d.json), not a function comparison
+UNKNOWN	-	0x0049ccbc	Herc::spawnIntoWorld	game/code/ssHercObject	107/108	50/0	yes	trace-point row (site 0x0049ccbc pin-h5.json), not a function comparison
+UNKNOWN	-	0x0049ccbc	Herc::spawnIntoWorld	game/code/ssHercObject	107/108	50/0	yes	trace-point row (site 0x0049ccbc r11b.json), not a function comparison
+UNKNOWN	-	0x0049ccbc	Herc::spawnIntoWorld	game/code/ssHercObject	107/108	50/0	yes	trace-point row (site 0x0049ccbc r12b.json), not a function comparison
+UNKNOWN	-	0x0049ccbc	Herc::spawnIntoWorld	game/code/ssHercObject	107/108	50/0	yes	trace-point row (site 0x0049ccbc r13h5.json), not a function comparison
+UNKNOWN	-	0x0049ce44	Herc::onRemove	game/code/hercRegions	14/14	7/0	yes	trace-point row (site 0x0049ce44 r12d.json), not a function comparison
+DIFFERS	D252	0x004a0a0c	ssPackAnimationStatus	game/code/ssVehiclePack	44/44	132/128	no	scored D252 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	-	0x004ab48c	ssResolveLocalPlayerSquadObject	game/code/ssSquadOrder	59/60	-	yes	never byte-compared: static:ssSquadOrder
+STRUCTURAL	-	0x004ad770	ssDetachAndClearAttachment	game/code/aiOrderChatter	14/14	-	yes	never byte-compared: static:aiOrderChatter
+STRUCTURAL	-	0x004ad808	ssPostDeferredCallbackRecord	game/code/aiOrderChatter	89/89	-	yes	never byte-compared: static:aiOrderChatter
+STRUCTURAL	-	0x004ad910	ssRunCallbackOverSet	game/code/aiOrderChatter	149/149	-	yes	never byte-compared: static:aiOrderChatter
+STRUCTURAL	-	0x004adaf4	ssHandleAttachEventWithChatter	game/code/aiOrderChatter	59/59	-	yes	never byte-compared: static:aiOrderChatter
+STRUCTURAL	-	0x004ae040	ssPostRandomChatterVariant2	game/code/aiOrderChatter	8/8	-	yes	never byte-compared: static:aiOrderChatter
+UNKNOWN	-	0x004ae060	ssRunGuardedCallback	game/code/ssSquadOrder	21/21	0/0	yes	trace-point row (site 0x004ae060 pin-h5.json), not a function comparison
+UNKNOWN	-	0x004ae060	ssRunGuardedCallback	game/code/ssSquadOrder	21/21	0/0	yes	trace-point row (site 0x004ae060 r12b.json), not a function comparison
+UNKNOWN	-	0x004ae060	ssRunGuardedCallback	game/code/ssSquadOrder	21/21	0/0	yes	trace-point row (site 0x004ae060 r13h5.json), not a function comparison
+STRUCTURAL	-	0x004b06b4	ssCompareByString	game/code/ssServerCommands	12/12	-	yes	never byte-compared: static:ssServerCommands
+STRUCTURAL	-	0x004bd60c	ssCountMatchingObjectsRecursive	game/code/ssServerCommands	89/89	-	yes	never byte-compared: static:ssServerCommands
+STRUCTURAL	-	0x004bd6e0	ssStripSpaces	game/code/ssServerCommands	21/21	-	yes	never byte-compared: static:ssServerCommands
+STRUCTURAL	-	0x004be26c	ssShapeMaterialWildcardMatches	game/code/ssShapeHolder	70/70	-	yes	never byte-compared: static:ssShapeHolder
+STRUCTURAL	-	0x004c1f48	SimGui::compareIrcChannels	engine/SimGui/code/ssGuiIRCDialogs	52/53	-	yes	never byte-compared: static:ssGuiIRCDialogs
+STRUCTURAL	-	0x004e6430	comparePlayerListEntries	game/code/ssServerPhoneLists	123/128	-	yes	never byte-compared: static:ssServerPhoneLists
+DIFFERS	D72	0x004ea294	SimGui::GuiCompList::onAdd	game/code/ssGuiCompListRender	16/16	40/32	no	scored D72 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	-	0x004ef684	SimGui::setCameraAnglesFromInput	game/code/fearGuiShapeView	49/49	-	yes	never byte-compared: static:fearGuiShapeView
+STRUCTURAL	D3	0x004f1294	SimGui::loadCurrentVehicleDef	game/code/ssShellControls	93/93	45/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x005003d0	SimGui::compareRows	game/code/ssGuiScoreBoard	99/99	-	yes	never byte-compared: static:ssGuiScoreBoard
+STRUCTURAL	D6	0x00517664	SimGui::HudMtrRadar::rotateThreeBitmapCornerPairs	engine/SimGui/code/ssHudMtrRadar	199/199	14/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D2	0x005179ac	SimGui::HudMtrRadar::buildMarkerCornerTable	engine/SimGui/code/ssHudMtrRadar	91/91	9/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D2	0x00517d84	SimGui::HudMtrRadar::buildNeedleCornerTable	engine/SimGui/code/ssHudMtrRadar	90/90	9/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D6	0x00518394	SimGui::HudMtrRadar::drawThreeSegmentIndicator	engine/SimGui/code/ssHudMtrRadar	71/71	6/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D2	0x0051a584	SimGui::HudMtrRadar::inspectRead	engine/SimGui/code/ssHudMtrRadar	29/29	11/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D3	0x0051bc18	SimGui::HudMtrShields::buildGaugeGeometry	engine/SimGui/code/ssHudMtrShields	92/92	15/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D3	0x00528530	ssHudTimerSetState	game/code/ssHudTimerEvent	95/95	21/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D3	0x0052862c	SimGui::HudMtrTimer::resumeRunningTimer	engine/SimGui/code/ssHudMtrTimer	51/51	16/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00533434	SimGui::compareListRows	game/code/ssHostDelegate	41/41	-	yes	never byte-compared: static:ssHostDelegate
+UNKNOWN	-	0x0053ac30	SimGui::OptionsDelegate::onMessage	game/code/dlgOptions	607/607	735/0	yes	trace-point row (site 0x0053ac30 options.json), not a function comparison
+UNKNOWN	-	0x0053b58c	SimGui::OptionsDelegate::onNewContentControl	game/code/dlgOptions	29/29	37/0	yes	trace-point row (site 0x0053b58c options.json), not a function comparison
+UNKNOWN	-	0x0053c938	SimGui::OptionsDelegate::onAdd	game/code/dlgOptions	30/32	15/0	yes	trace-point row (site 0x0053c938 options.json), not a function comparison
+UNKNOWN	-	0x0053d14c	SimGui::MainMenuDelegate::onAdd	game/code/dlgMainMenu	80/80	53/0	yes	trace-point row (site 0x0053d14c menu10d.json), not a function comparison
+UNKNOWN	-	0x0053d14c	SimGui::MainMenuDelegate::onAdd	game/code/dlgMainMenu	80/80	53/0	yes	trace-point row (site 0x0053d14c options.json), not a function comparison
+UNKNOWN	-	0x0053d414	SimGui::MainMenuDelegate::onNewContentControl	game/code/ssShellScreens	193/193	168/0	yes	trace-point row (site 0x0053d414 menu.json), not a function comparison
+UNKNOWN	-	0x0053d414	SimGui::MainMenuDelegate::onNewContentControl	game/code/ssShellScreens	193/193	168/0	yes	trace-point row (site 0x0053d414 menu10d.json), not a function comparison
+UNKNOWN	-	0x0053d414	SimGui::MainMenuDelegate::onNewContentControl	game/code/ssShellScreens	193/193	168/0	yes	trace-point row (site 0x0053d414 options.json), not a function comparison
+UNKNOWN	-	0x0053d6bc	SimGui::MainMenuDelegate::populateFileList	game/code/ssShellScreens	127/133	85/0	yes	trace-point row (site 0x0053d6bc menu10d.json), not a function comparison
+ALIGNED	D6	0x005439cc	SimGui::VehDepotDelegate::onMessage	game/code/ssVehDepotDelegate	61/63	45/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x0054f9a8	ssBindBatteryTypeRow	game/code/ssSubsystemState	29/29	-	yes	never byte-compared: static:ssSubsystemState
+STRUCTURAL	-	0x005500c0	ssSNGetObjectWorldPosition	game/code/ssSensorNet	43/43	-	yes	never byte-compared: static:ssSensorNet
+ALIGNED	D3	0x005539b0	DynamicDataPlugin::writeClassType	game/code/ssDynamicDataSerialization	52/53	5/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00556044	ssStepPilotAiFactors	game/code/ssDebriefDelegate	110/110	-	yes	never byte-compared: static:ssDebriefDelegate
+ALIGNED	D6	0x00559854	ssReplaceCampaignVehicleSnapshot	game/code/ssCampaignSquadState	18/18	9/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00559884	ssExportMissionVariables	game/code/ssDebriefDelegate	62/63	-	yes	never byte-compared: static:ssDebriefDelegate
+STRUCTURAL	-	0x00559954	ssPublishMissionVariables	game/code/ssSPMainDelegate	23/24	-	yes	never byte-compared: static:ssSPMainDelegate
+STRUCTURAL	-	0x0055dbe8	MEPopupAddEntry	game/code/missionObjectList	62/62	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055dc8c	MEPopupClear	game/code/missionObjectList	52/52	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055dd20	MEPopupSetSelected	game/code/missionObjectList	61/61	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055ddc4	MEPopupGetSelected	game/code/missionObjectList	59/59	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055e5d0	MEPopupButtonMakeCurrent	game/code/missionObjectList	52/52	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f0d8	MEApply	game/code/missionObjectList	26/26	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f120	MEClearDisplayGroups	game/code/missionObjectList	26/26	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f168	MESetSelMode	game/code/missionObjectList	41/41	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f1d4	MEClearSelection	game/code/missionObjectList	33/33	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f22c	MEInspect	game/code/missionObjectList	54/54	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f2b8	MEAddDisplayGroup	game/code/missionObjectList	71/71	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f374	MESelectObject	game/code/missionObjectList	46/46	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f3e8	MEUnselectObject	game/code/missionObjectList	46/46	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	-	0x0055f45c	MEExpandToObject	game/code/missionObjectList	46/46	-	yes	never byte-compared: static:missionObjectList
+STRUCTURAL	D2	0x00581e90	SimSky::renderSkyBand	engine/SimObjects/Code/simSky	852/852	100/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+UNKNOWN	-	0x0058e1fc	SimObject::deleteObject	engine/Sim/code/simBase	4/4	0/0	yes	trace-point row (site 0x0058e1fc n1track.json), not a function comparison
+UNKNOWN	-	0x0058e1fc	SimObject::deleteObject	engine/Sim/code/simBase	4/4	0/0	yes	trace-point row (site 0x0058e1fc n1trackdel.json), not a function comparison
+UNKNOWN	-	0x0058e1fc	SimObject::deleteObject	engine/Sim/code/simBase	4/4	0/0	yes	trace-point row (site 0x0058e1fc r12d.json), not a function comparison
+UNKNOWN	-	0x0058f3d8	SimManager::deleteObject	engine/Sim/code/simBase	20/20	2/0	yes	trace-point row (site 0x0058f3d8 r12d.json), not a function comparison
+DIFFERS	-	0x00598e3c	actionIdLookup	engine/Sim/code/simAction	51/51	-	yes	never byte-compared: static:simAction
+STRUCTURAL	-	0x00598eac	actionNameLookup	engine/Sim/code/simAction	20/20	-	yes	never byte-compared: static:simAction
+STRUCTURAL	-	0x0059b790	intToStr	engine/Sim/code/simGame	7/7	-	no	never byte-compared: static:simGame
+STRUCTURAL	-	0x0059b7ac	floatToStr	engine/Sim/code/simGame	11/11	-	yes	never byte-compared: static:simGame
+ALIGNED	D3	0x0059e84c	SimInputManager::getDIK_STRUCT	engine/Sim/code/simInput	10/10	3/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x005a9abc	cstatCompare	engine/SimObjects/Code/netPlugin	9/9	-	yes	never byte-compared: static:netPlugin
+STRUCTURAL	-	0x005aac4c	getKeyCode	engine/SimObjects/Code/simInputPlugin	20/21	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005aae88	addExtension	engine/SimObjects/Code/simInputPlugin	30/30	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005aaec8	writeString	engine/SimObjects/Code/simInputPlugin	15/15	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005acab8	getPairType	engine/SimObjects/Code/simInputPlugin	19/19	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005acae0	getTypeName	engine/SimObjects/Code/simInputPlugin	36/36	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005acb48	getInst	engine/SimObjects/Code/simInputPlugin	26/26	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005acb7c	getModifiers	engine/SimObjects/Code/simInputPlugin	24/24	-	yes	never byte-compared: static:simInputPlugin
+STRUCTURAL	-	0x005b4e04	drawSquare	engine/SimObjects/Code/boxRender	337/337	-	yes	never byte-compared: static:boxRender
+STRUCTURAL	-	0x005b5210	drawCube	engine/SimObjects/Code/boxRender	144/144	-	yes	never byte-compared: static:boxRender
+STRUCTURAL	D104	0x005b96c0	MissionEditor::SelectionSet::handleSim3DMouseEvent	engine/SimObjects/Code/MissionSelect	1430/1430	280/0	yes	scored D104 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x005bdf7c	Sfx::priorityCompare	engine/SimObjects/Code/soundFX	42/42	-	yes	never byte-compared: static:soundFX
+UNKNOWN	-	0x005c2150	SimGui::Canvas::setCursorON	engine/SimGui/code/simGuiCanvas	13/13	6/0	yes	trace-point row (site 0x005c2150 menu.json), not a function comparison
+UNKNOWN	-	0x005c2150	SimGui::Canvas::setCursorON	engine/SimGui/code/simGuiCanvas	13/13	6/0	yes	trace-point row (site 0x005c2150 menu10d.json), not a function comparison
+UNKNOWN	-	0x005c4f98	SimGui::Canvas::handleGUIMessage	engine/SimGui/code/simGuiCanvas	311/311	83/0	yes	trace-point row (site 0x005c4f98 options.json), not a function comparison
+DIFFERS	D2496	0x005cd920	SimGui::TextEdit::onKeyDown	engine/SimGui/code/simGuiTextEdit	887/887	1367/1310	no	scored D2496 on the old image; our object's code is not in that image (source changed after it was linked)
+STRUCTURAL	D15	0x005dd9c0	CMDparse	engine/console/code/GRAM	3157/3157	2567/0	yes	scored D15 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x005e2814	c_sqrt	engine/console/code/console	24/24	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2860	c_floor	engine/console/code/console	20/20	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e28a0	c_echo	engine/console/code/console	36/36	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2900	c_dbecho	engine/console/code/console	49/49	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e297c	c_strcat	engine/console/code/console	27/27	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e29c0	c_quit	engine/console/code/console	7/7	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e29d0	c_exec	engine/console/code/console	164/164	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2bbc	c_eval	engine/console/code/console	21/21	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2c00	c_export	engine/console/code/console	39/39	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2c68	c_deleteVariables	engine/console/code/console	19/19	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2ca8	c_exportFunctions	engine/console/code/console	39/39	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2d10	c_deleteFunctions	engine/console/code/console	19/19	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2d50	c_trace	engine/console/code/console	48/48	-	yes	never byte-compared: static:console
+STRUCTURAL	-	0x005e2de0	c_debug	engine/console/code/console	6/6	-	no	never byte-compared: static:console
+UNKNOWN	-	0x005e354c	CMDConsole::evaluate	engine/console/code/console	59/59	31/0	yes	trace-point row (site 0x005e354c menu10d.json), not a function comparison
+UNKNOWN	-	0x005e354c	CMDConsole::evaluate	engine/console/code/console	59/59	31/0	yes	trace-point row (site 0x005e354c options.json), not a function comparison
+UNKNOWN	-	0x005e35f0	CMDConsole::evaluatef	engine/console/code/console	23/23	2/0	yes	trace-point row (site 0x005e35f0 menu10d.json), not a function comparison
+STRUCTURAL	-	0x005e4008	varCompare	engine/console/code/consoleInternal	12/12	-	yes	never byte-compared: static:consoleInternal
+STRUCTURAL	-	0x005e57e4	compare	engine/console/code/eval	210/210	-	yes	never byte-compared: static:eval
+STRUCTURAL	-	0x005e750c	Sc_ScanVar	engine/console/code/scan	9/9	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e7534	charConv	engine/console/code/scan	11/11	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e7550	getHexDigit	engine/console/code/scan	26/26	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e7590	Sc_ScanString	engine/console/code/scan	103/103	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e76ac	Sc_ScanChar	engine/console/code/scan	33/33	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e7704	Sc_ScanNum	engine/console/code/scan	8/8	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005e7728	Sc_ScanHex	engine/console/code/scan	13/13	-	yes	never byte-compared: static:scan
+STRUCTURAL	-	0x005f1368	getPower	engine/Terrain/Code/grdHRLM	9/9	-	yes	never byte-compared: static:grdHRLM
+STRUCTURAL	-	0x005f2f1c	getShift	engine/Terrain/Code/grdRender	10/10	-	yes	never byte-compared: static:grdRender
+STRUCTURAL	-	0x005f2f30	getPower	engine/Terrain/Code/grdRender	8/8	-	yes	never byte-compared: static:grdRender
+STRUCTURAL	D2	0x005f2f40	GridRender::<ctor>	engine/Terrain/Code/grdRender	243/243	11/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D2	0x005f66e0	GridRender::drawSquareOGL	engine/Terrain/Code/grdRender	473/473	40/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D2	0x005f6db0	GridRender::drawSquare	engine/Terrain/Code/grdRender	382/382	20/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D4	0x005f7348	GridRender::buildPolyList	engine/Terrain/Code/grdRender	128/128	4/0	yes	scored D4 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x005ffb9c	LSMapper::applyTextures	engine/Landscape/code/LSMapper	325/325	-	yes	never byte-compared: map-ambiguous:2
+STRUCTURAL	-	0x00600e98	LSMapper::applyTextures	engine/Landscape/code/LSMapper	346/346	-	yes	never byte-compared: map-ambiguous:2
+STRUCTURAL	-	0x00604c7c	arrange	engine/Landscape/code/lsTexTable	34/34	-	yes	never byte-compared: static:lsTexTable
+STRUCTURAL	-	0x00606eb8	__UNNS__itrinstance::hashSurfaceNumber	engine/Interior/code/itrinstance	7/7	-	yes	never byte-compared: absent
+STRUCTURAL	D6	0x00609e28	ITRInstance::getPolysLeaf	engine/Interior/code/itrinstance	479/479	116/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x0060d780	__UNNS__itrrender::getPower	engine/Interior/code/itrrender	8/8	-	yes	never byte-compared: absent
+STRUCTURAL	-	0x00631db0	TS::PartInstance::breakShape	engine/Ts3/Code/ts_partInstance	10/10	-	yes	never byte-compared: map-ambiguous:4
+STRUCTURAL	-	0x00631dc4	TS::PartInstance::breakShape	engine/Ts3/Code/ts_partInstance	42/42	-	yes	never byte-compared: map-ambiguous:4
+STRUCTURAL	D4	0x0063409c	TS::Inten16Xlat::getMapper	engine/Ts3/Code/ts_color	71/71	20/0	yes	scored D4 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D2	0x00634328	TS::PackedVertex::encodeNormal	engine/Ts3/Code/ts_vertex	55/55	5/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D6	0x00636490	GFXDeviceManager::enumerateDevices	engine/Dgfx/code/gdmanag	31/31	12/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00638d74	Glide::setChromaKey	engine/Dgfx/code/glidesfc	24/24	-	yes	never byte-compared: static:glidesfc
+STRUCTURAL	D25	0x00643028	OpenGL::EmitPoly	engine/Dgfx/code/gOGLFn	546/546	199/0	yes	scored D25 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x00649e30	dibWINGRECOMMENDDIBFORMAT	engine/Dgfx/code/g_cds	15/15	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649e64	dibWINGCREATEDC	engine/Dgfx/code/g_cds	3/3	-	no	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649e6c	dibWINGCREATEBITMAP	engine/Dgfx/code/g_cds	14/14	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649e8c	dibWINGSETDIBCOLORTABLE	engine/Dgfx/code/g_cds	13/13	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649ea8	dibWINGGETDIBCOLORTABLE	engine/Dgfx/code/g_cds	13/13	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649ec4	dibWINGBITBLT	engine/Dgfx/code/g_cds	25/25	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x00649f00	dibWINGSTRETCHBLT	engine/Dgfx/code/g_cds	26/26	-	yes	never byte-compared: static:g_cds
+STRUCTURAL	-	0x0064c778	SetMonoBits	engine/Dgfx/code/g_fontrend	39/39	-	yes	never byte-compared: absent
+STRUCTURAL	D3	0x00654268	resizeEdgeArray	engine/Dgfx/code/p_edge	40/40	36/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D3	0x0065472c	GFXSortDrawPoint3d	engine/Dgfx/code/p_edge	98/98	39/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D3	0x00654854	GFXSortDrawRect3d	engine/Dgfx/code/p_edge	100/100	39/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	D6	0x00654c34	ScanEdges	engine/Dgfx/code/p_edge	585/585	173/0	yes	scored D6 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x006569ac	getShift	engine/Dgfx/code/p_txcach	10/10	-	yes	never byte-compared: static:p_txcach
+STRUCTURAL	-	0x00656ad8	RecacheTexture	engine/Dgfx/code/p_txcach	204/204	-	yes	never byte-compared: static:p_txcach
+STRUCTURAL	-	0x00656dac	RecacheCallbackTexture	engine/Dgfx/code/p_txcach	295/295	-	yes	never byte-compared: static:p_txcach
+STRUCTURAL	-	0x006571a0	RecacheWrappingTexture	engine/Dgfx/code/p_txcach	540/540	-	yes	never byte-compared: static:p_txcach
+STRUCTURAL	-	0x00660a2c	stripPath	engine/Ted/Code/simTed	25/25	-	yes	never byte-compared: static:simTed
+STRUCTURAL	-	0x00669594	stripPath	engine/Ted/Code/tedPlugin	25/25	-	yes	never byte-compared: static:tedPlugin
+STRUCTURAL	D2	0x0066f95c	SimVolumetric::BoxRenderDmlImage::drawSquare	engine/common/Sim/Code/simVolumetric	775/775	118/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x0067ebbc	Net::translateTransportAddress	engine/Sim/code/netCSDelegate	52/52	-	yes	never byte-compared: static:netCSDelegate
+STRUCTURAL	-	0x0067ed14	Net::isBroadcastAddress	engine/Sim/code/netCSDelegate	41/41	-	yes	never byte-compared: static:netCSDelegate
+STRUCTURAL	-	0x00682414	Net::UQECompare	engine/Sim/code/netGhostManager	28/28	-	yes	never byte-compared: static:netGhostManager
+STRUCTURAL	D3	0x0068eecc	SimInteriorShape::correctOutsideBits	engine/common/Sim/Code/simInteriorShape	436/436	33/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x006a1820	getRegion	engine/SimObjects/Code/simStarField	30/30	-	yes	never byte-compared: static:simStarField
+DIFFERS	D92	0x006b4628	BayesNet::EvaluateNetwork	engine/common/AI/Code/BayesNet	27/27	54/54	yes	scored D92 against rebuilt function `ssAiEvaluateNetworkNodes(void*,void*)`, a different function from the one that matches here
+ALIGNED	D3	0x006bc458	___getfp	FOPEN.C	14/14	9/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D3	0x006bda34	__lock_stream	STREAMS.C	55/55	31/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D3	0x006bdafc	__unlock_stream	STREAMS.C	17/17	10/0	yes	scored D3 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+STRUCTURAL	-	0x006c04dc	___realcvt	cvtentry.ASM	1/1	3/0	no	never byte-compared: NOT-A-GHIDRA-START (no extent, s0 -) vot
+STRUCTURAL	-	0x006c04e2	___nextreal	cvtentry.ASM	1/1	3/0	no	never byte-compared: NOT-A-GHIDRA-START (no extent, s0 -) vot
+STRUCTURAL	-	0x006c04e8	__scantod	cvtentry.ASM	1/1	3/0	no	never byte-compared: NOT-A-GHIDRA-START (no extent, s0 -) vot
+STRUCTURAL	-	0x006c04ee	__scanrslt	cvtentry.ASM	1/1	3/0	no	never byte-compared: NOT-A-GHIDRA-START (no extent, s0 -) vot
+ALIGNED	D2	0x006c3eb4	__assert	ASSERT.C	29/29	18/0	yes	scored D2 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)
+ALIGNED	D4	0x006c529c	__create_lock	_LOCK.C	27/27	20/0	yes	scored D4 on operand bytes only (relocated address as an add/sub immediate, unmasked by the old s0)

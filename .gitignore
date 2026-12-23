@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.claude/
+core
+ssm.*.json
+.tools/

@@ -1,0 +1,119 @@
+# ssm alloc src/game/code/ssSquadCommand.cpp ssRunCallbackOverSetMembers --solve --source: self must outrank n: it is 2.00 short
+# as it is: DIFF, 63 of 105 (layout 82); each block below is one variant, best first
+== L956 ifchain: gate: nested ifs { rest }  [self -2.00, n -5.99] -> DIFF 99 (layout 99)
+<<<<
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() == h->getId() )   // 0x004ada28
+         continue;
+
+      ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+      n++;                                                     // 0x004ada89
+   }
+   return true;                                                // 0x004adca3
+====
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( ( hType & SimVehicleObjectType ) != 0 )
+         if( self->getId() != h->getId() )
+         {
+            ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+            n++;                                                     // 0x004ada89
+         }
+   }
+   return true;                                                // 0x004adca3
+>>>>
+== L958 ifchain: gate last 1: if( !c ) { rest } [flip]  [n -3.99] -> DIFF 99 (layout 99)
+<<<<
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() == h->getId() )   // 0x004ada28
+         continue;
+
+      ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+      n++;                                                     // 0x004ada89
+   }
+   return true;                                                // 0x004adca3
+====
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() != h->getId() )
+      {
+         ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+         n++;                                                     // 0x004ada89
+      }
+   }
+   return true;                                                // 0x004adca3
+>>>>
+== L958 ifchain: gate last 1: if( !c ) { rest } [not]  [n -3.99] -> DIFF 99 (layout 99)
+<<<<
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() == h->getId() )   // 0x004ada28
+         continue;
+
+      ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+      n++;                                                     // 0x004ada89
+   }
+   return true;                                                // 0x004adca3
+====
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( !( self->getId() == h->getId() ) )
+      {
+         ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+         n++;                                                     // 0x004ada89
+      }
+   }
+   return true;                                                // 0x004adca3
+>>>>
+== L956 ifchain: gate: if( !c && .. ) { rest } [flip]  [self -2.00, n -3.99] -> DIFF 90 (layout 98)
+<<<<
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() == h->getId() )   // 0x004ada28
+         continue;
+
+      ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+      n++;                                                     // 0x004ada89
+   }
+   return true;                                                // 0x004adca3
+====
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( ( hType & SimVehicleObjectType ) != 0 && self->getId() != h->getId() )
+      {
+         ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+         n++;                                                     // 0x004ada89
+      }
+   }
+   return true;                                                // 0x004adca3
+>>>>
+== L956 ifchain: gate: if( !c && .. ) { rest } [not]  [self -2.00, n -3.99] -> DIFF 90 (layout 98)
+<<<<
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( ( hType & SimVehicleObjectType ) == 0 )  // 0x004ada14..0x004ada19
+         continue;
+      if( self->getId() == h->getId() )   // 0x004ada28
+         continue;
+
+      ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+      n++;                                                     // 0x004ada89
+   }
+   return true;                                                // 0x004adca3
+====
+         continue;
+      const BitSet32 hType = h->ssTypeSet();   // the frame copy (0x004ada04..0x004ada0c)
+      if( !( ( hType & SimVehicleObjectType ) == 0 ) && !( self->getId() == h->getId() ) )
+      {
+         ssCaIssueFormation( h, ev->targetId, (Int32) ev->payload, n );   // 0x004ada30..0x004ada84, expanded in place
+         n++;                                                     // 0x004ada89
+      }
+   }
+   return true;                                                // 0x004adca3
+>>>>

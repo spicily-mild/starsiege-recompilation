@@ -1,0 +1,418 @@
+!"Can't adjust class address (no base class entry found)"
+!"bogus context in Local_unwind()"
+!"bogus context in _ExceptionHandler()"
+!"what?"
+%.1f seconds
+%02d/%02d/%04d %2d:%02d:%02d.%02d 
+%A, %B %d, %Y
+%H:%M:%S
+%m/%d/%y
+%s\%s\*
+%s\*.bmp
+((unsigned __far *)vftAddr)[-1] == 0
+((unsigned __far *)vtablePtr)[-1] == 0
+(ctorMask & 0x0080) == 0
+(ctorMask & 0x0100) != 0 || (ctorMask & 0x0020) == 0
+(dscPtr->xdMask & TM_IS_PTR) == 0
+(dtorMask & 0x0080) == 0
+(errPtr->ERRcInitDtc >= varType->tpClass.tpcDtorCount) || flags
+(mfnMask & 0x0080) == 0
+(null)
+**BCCxh1
+, file 
+, line 
+3 3$3(3,3D3H3P3T3X3\3
+3Y0m0C9
+4"4(4.444:4@4F4L4R4X4^4d4j4p4
+<notype>
+>W9\9s9
+? ?$?(?
+@__lockDebuggerData$qv
+@__unlockDebuggerData$qv
+Abnormal program termination
+Arg list too big
+AssertException
+Assertion failed: 
+Assertions Logged
+Attempt to register persistent class with zero tag
+Attempted to remove current directory
+August
+BF;5,WC
+BUTTON
+Bad address
+Bad file number
+Bad_cast
+Bad_typeid
+BitVector
+Block device required
+BlockRStream
+BlockRStream *
+BlockRWStream
+BlockRWStream *
+BlockStream
+BlockStream *
+Borland C++ - Copyright 1996 Borland Intl.
+Borland32
+Broken pipe
+COMCTL32.dll
+Can't adjust class address (no base class entry found)
+Can't write file: %s (read only?)
+CloseHandle
+Could not allocate memory for environment block
+CreateFileA
+CreateFileMappingA
+CreateFontA
+CreateWindowExA
+Cross-device link
+Current BMP:
+Current IPL:
+Data chunk too large.
+DataChunker
+DataChunker *
+DataChunker::DataBlock
+DataChunker::DataBlock *
+DebugBreak
+December
+DefWindowProcA
+DeleteObject
+DispatchMessageA
+EnterCriticalSection
+EnumThreadWindows
+Error 0
+Error loading old version palette
+Error: system code page access failure; MBCS table not initialized
+Error:VersionedBase used as base class for non-block class
+Exec format error
+Executable file in use
+ExitProcess
+February
+File already exists
+File is not in a writable directory.
+File too large
+FileRStream
+FileRStream *
+FileRWStream
+FileRWStream *
+FileWStream
+FileWStream *
+Filename too long
+FindClose
+FindFirstFileA
+FindMatch
+FindMatch *
+FindNextFileA
+Finished
+FlushFileBuffers
+Friday
+GDI32.dll
+GFXBitmap
+GFXBitmap *
+GFXBitmapArray
+GFXBitmapArray *
+GFXFont
+GFXFont *
+GFXObsoleteFont
+GFXObsoleteFont *
+GFXPalette
+GFXPalette *
+GetACP
+GetCPInfo
+GetClientRect
+GetCommandLineA
+GetCurrentDirectoryA
+GetCurrentThreadId
+GetDateFormatA
+GetEnvironmentStrings
+GetEnvironmentStrings failed
+GetFileAttributesA
+GetFileSize
+GetFileType
+GetLastError
+GetLocalTime
+GetModuleFileNameA
+GetModuleHandleA
+GetProcAddress
+GetStartupInfoA
+GetStdHandle
+GetStringTypeW
+GetSystemMetrics
+GetTextExtentPoint32A
+GetTickCount
+GetVersion
+GetVersionExA
+GlobalMemoryStatus
+Heap error.
+IS_CLASS(dttPtr->dttType->tpMask) && (dttPtr->dttType->tpClass.tpcFlags & CF_HAS_DTOR)
+IS_CLASS(varType->tpMask)
+IS_STRUC(base->tpMask)
+IS_STRUC(blType->tpMask)
+IS_STRUC(derv->tpMask)
+Illegal seek
+Inappropriate I/O control operation
+InitCommonControls
+InitializeCriticalSection
+Input/output error
+Interrupted function call
+Invalid access code
+Invalid argument
+Invalid data
+Invalid environment
+Invalid format
+Invalid function number
+Invalid memory block address
+Is a directory
+IsBadReadPtr
+January
+KERNEL32.dll
+LZHRStream
+LZHRStream *
+LZHRStream:: Could not allocate buffers
+LZHRStream:: Could not create LZHuffman.
+LZHWStream
+LZHWStream *
+LZHWStream:: Could not allocate buffers
+LZHWStream:: Could not create LZHuffman.
+LZHuffman
+LZHuffman *
+LZHuffman:: Could not allocate buffers
+LeaveCriticalSection
+LoadCursorA
+LoadIconA
+LocalAlloc
+LocalFree
+Logged in %s
+MS SANS SERIF
+MapViewOfFile
+Math argument
+MemRWStream
+MemRWStream *
+Memory arena trashed
+MessageBoxA
+Monday
+MoveWindow
+MultiByteToWideChar
+No bitmap
+No child processes
+No more files
+No palette
+No space for command line argument
+No space for command line argument vector
+No space for copy of command line
+No space left on device
+No such device
+No such device or address
+No such file or directory
+No such process
+Not a directory
+Not enough memory
+Not same device
+November
+October
+Operation not permitted
+Out of memory
+Out of memory in _setargv0
+Path not found
+PeekMessageA
+Permission denied
+Persistent::AbstractClass
+Persistent::AbstractTaggedClass
+Persistent::AbstractTaggedClass *
+Persistent::AbstractUntaggedClass
+Persistent::Base
+Persistent::TaggedClass<GFXFont>
+Persistent::TaggedClass<GFXObsoleteFont>
+Persistent::VersionedBase
+Phoenix_Assert
+Phoenix_Assert *
+Pjwhr3B
+PjzhHKB
+Possible deadlock
+PostQuitMessage
+Pure virtual function called
+QPhHoB
+QPhPoB
+QRh')B
+QVh@TC
+RLERStream
+RLERStream *
+RLEWStream
+RLEWStream *
+RaiseException
+RawData
+RawData *
+Read-only file system
+ReadFile
+RegisterClassExA
+RemapArt.exe
+ResDictionary
+ResDictionary *
+Resource busy
+Resource temporarily unavailable
+ResourceManager
+ResourceManager *
+ResourceObject
+ResourceObject *
+ResourceType
+ResourceTypeGFXBitmap
+ResourceTypeGFXBitmapArray
+ResourceTypeGFXFont
+ResourceTypeGFXPalette
+ResourceTypeRawData
+ResourceTypeStaticRawData
+Result too large
+Retry to Break
+RtlUnwind
+SSRemapper
+STATIC
+Saturday
+Semaphore error 
+SendMessageA
+September
+SetConsoleCtrlHandler
+SetCurrentDirectoryA
+SetEndOfFile
+SetFilePointer
+SetHandleCount
+ShowWindow
+Stack Overflow!
+Starsiege Artwork Remapper
+StreamIO
+StreamIO *
+String reference out of range
+String too long in StreamIO::writeString
+StringTable
+StringTable *
+Sunday
+TReference
+TStringRef
+TStringRef *
+Tagged persist class already defined
+Thursday
+Time Left:
+TlsAlloc
+TlsFree
+TlsGetValue
+TlsSetValue
+Too many links
+Too many open files
+TranslateMessage
+Tuesday
+USER32.dll
+Unable to locate required .IPL palettes
+UnhandledExceptionFilter
+Unknown error
+UnmapViewOfFile
+Unrepresentable palette index in MS Bitmap
+UpdateWindow
+Vector<Persistent::AbstractTaggedClass::Field>
+Vector<Persistent::AbstractTaggedClass::Field> *
+Vector<VolumeItem>
+Vector<VolumeItem> *
+Vector<char *>
+Vector<char *> *
+Vector<int>
+Vector<int> *
+Vector<unsigned int>
+Vector<unsigned int> *
+Vector<void *>
+Vector<void *> *
+VectorPtr<VolumeRStream::SearchPathA *>
+VectorPtr<char *>
+VectorPtr<void *>
+VectorPtr<void *> *
+VirtualAlloc
+VirtualFree
+VirtualQuery
+VolumeRStream
+VolumeRStream *
+VolumeRWStream
+VolumeRWStream *
+VolumeStream
+VolumeStream *
+Wednesday
+WideCharToMultiByte
+WriteFile
+\assert.log
+__CPPexceptionList
+__DebuggerHookData
+__GetExceptDLLinfo
+___CPPdebugHook
+__isSameTypeID(srcTypPtr, tgtTypPtr) == 0
+allocating handle lock table
+allocating stream lock table
+argType
+bogus context in Local_unwind()
+bogus context in _ExceptionHandler()
+cctrAddr
+class name too long for persistent class
+const Persistent::Base
+creating atexit lock
+creating environment lock
+creating global handle lock
+creating global stream lock
+creating handle lock
+creating heap lock
+creating stream lock
+creating thread data lock
+derv->tpClass.tpcFlags & CF_HAS_BASES
+dscPtr->xdArgCopy == 0
+dscPtr->xdERRaddr == errPtr
+dscPtr->xdHtabAdr == hdtPtr
+dscPtr->xdMask & TM_IS_PTR
+dscPtr->xdSize == size
+dscPtr->xdTypeID == dscPtr->xdBase
+dtCnt >= 0
+dtorAddr
+dtorCnt < varCount
+dtrCount <= vdtCount
+dttPtr->dttFlags & (DTCVF_PTRVAL|DTCVF_RETVAL)
+dttPtr->dttType->tpMask & TM_IS_PTR
+dttPtr->dttType->tpPtr.tppBaseType->tpClass.tpcFlags & CF_HAS_DTOR
+elemType->tpClass.tpcFlags & CF_HAS_DTOR
+etdCount <= elemCount || elemCount == 0
+hdtPtr->HDcctrAddr
+id->tpName
+j!h)+B
+j"hd1B
+j-hf>B
+j.h#5B
+j1hP,B
+j>hT9B
+jVh93B
+jchT+B
+jjhB-B
+jrhXBB
+kernel32.dll
+m_qsort: Sorting null vector
+mask & TM_IS_PTR
+memType
+memType->tpClass.tpcFlags & CF_HAS_DTOR
+msctls_progress32
+printf : floating point formats not linked
+scanf : floating point formats not linked
+srcTypPtr
+srcTypPtr == 0 || IS_STRUC(srcTypPtr->tpMask)
+string
+string *
+string::lengtherror
+string::outofrange
+tgtTypPtr != 0 && IS_STRUC(tgtTypPtr->tpMask)
+tgtTypPtr != 0 && __isSameTypeID(topTypPtr, tgtTypPtr) == 0
+topTypPtr != 0 && IS_STRUC(topTypPtr->tpMask)
+tp1->tpName
+tp2->tpName
+typeinfo
+typeinfo *
+u%WhYKB
+varType->tpArr.tpaElemType->tpClass.tpcFlags & CF_HAS_DTOR
+varType->tpClass.tpcDtorAddr
+varType->tpClass.tpcFlags & CF_HAS_DTOR
+varType->tpMask & TM_IS_ARRAY
+varType->tpMask & TM_IS_PTR
+vdtCount
+wsprintfA
+xalloc
+xalloc *
+xdrPtr && xdrPtr == *xdrLPP
+xdrPtr->xdERRaddr == xl
+xmsg *
