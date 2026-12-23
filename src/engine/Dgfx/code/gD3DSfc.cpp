@@ -16,6 +16,7 @@
 #include "gdmanag.h"
 #include "gfxmetrics.h"
 
+#include "g_bitmap.h"
 #include "gD3DSfc.h"
 #include "gD3DTxTrans.h"
 #include "gD3DTxCache.h"
@@ -214,11 +215,16 @@ Surface::Surface(Int32 in_deviceMinorId)
    hBGMaterial(NULL),
    draw3DBegun(false),
    transparencyEnabled(false),
+   d3d5AlphaBlend(0.0f),   // D3D5
+   d3d5DisplayW(0),        // D3D5
+   d3d5DisplayH(0),
    isFogEnabled(false),
    isZEnabled(false),
    isShadeEnabled(false),
    isWrapEnabled(false),
    constantHaze(0.0f),
+   nearClipPlane(0.1f),      //D3D5: OpenGL::Surface's defaults (gOGLSfc.cpp)
+   farClipPlane(10000.0f),
    vertexShader(setShadeNone),
    vertexHazer(setHazeNone),
    vertexAlpher(setShadeNone),
@@ -298,6 +304,26 @@ Surface::~Surface()
 }
 
 
+// D3D5: what reached the device since the last line, written by flip
+//  every 10 seconds of 3D: lens flare polys (only LensFlare::render draws ALPHA_TEXTURE with the transparency
+//  flag, simPlanet.cpp), additive polys tested but not written in z (explosions and other effects,
+//  fxRenderImage.cpp), terrain polys, and DrawPrimitive calls that failed.
+struct D3D5Seen {
+   DWORD start, flares, effects, others, terrain, failed;
+   float flareAlpha, effectNear, effectFar;
+   HRESULT lastError;
+};
+static D3D5Seen s_d3d5Seen;
+
+static void
+d3d5CountDraw(const HRESULT in_result)
+{
+   if (in_result != D3D_OK) {
+      s_d3d5Seen.failed++;
+      s_d3d5Seen.lastError = in_result;
+   }
+}
+
 //------------------------------------------------------------------------------
 // NAME 
 //    void 
@@ -316,8 +342,176 @@ Surface::flip()
    AssertWarn(lockCount == 0,
               "Flipping locked surface, EndScene likely not called...");
 
+   if (s_d3d5Seen.terrain != 0) {   // D3D5
+      const DWORD now = GetTickCount();
+      if (s_d3d5Seen.start == 0)
+         s_d3d5Seen.start = now;
+      else if (now - s_d3d5Seen.start >= 10000) {
+         DWORD persp = 0;
+         pD3DDevice2Vector[deviceMinorId]->GetRenderState(D3DRENDERSTATE_TEXTUREPERSPECTIVE, &persp);
+         d3d5Log("10 s: terrain %u, effects %u (1/w x 1000000: %d to %d), other translucent %u, flare %u (alpha %d/1000), failed %u (%s), "
+                 "perspective %u", s_d3d5Seen.terrain, s_d3d5Seen.effects,
+                 Int32(s_d3d5Seen.effectFar * 1000000.0f), Int32(s_d3d5Seen.effectNear * 1000000.0f),
+                 s_d3d5Seen.others, s_d3d5Seen.flares, Int32(s_d3d5Seen.flareAlpha * 1000.0f), s_d3d5Seen.failed,
+                 s_d3d5Seen.failed != 0 ? D3DAppErrorToString(s_d3d5Seen.lastError) : "none", persp);
+         memset(&s_d3d5Seen, 0, sizeof(s_d3d5Seen));
+         s_d3d5Seen.start = now;
+      }
+   }
+
+   // D3D5: the full-screen tint over the whole frame, as OpenGL::Surface::flip:
+   //  SRCALPHA/INVSRCALPHA, untextured, no z, no key, no fog; its own scene (the frame's ended at _unlock)
+   if (d3d5AlphaBlend != 0.0f && pD3DDevice2Vector[deviceMinorId] != NULL &&
+       pD3DDevice2Vector[deviceMinorId]->BeginScene() == D3D_OK) {
+      set2dPrimitiveState();
+      setZEnable(GFX_NO_ZTEST, true);
+      const bool inv = isAlphaInverted();
+      setRenderState(D3DRENDERSTATE_SRCBLEND,  inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA);
+      setRenderState(D3DRENDERSTATE_DESTBLEND, inv ? D3DBLEND_SRCALPHA    : D3DBLEND_INVSRCALPHA);
+      setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+      setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+      float a = d3d5AlphaBlend;
+      if (a > 1.0f) a = 1.0f;
+      if (a < 0.0f) a = 0.0f;
+      if (inv == true)
+         a = 1.0f - a;
+      D3DCOLOR col = D3DRGBA(d3d5AlphaColor.red, d3d5AlphaColor.green, d3d5AlphaColor.blue, a);
+      D3DTLVERTEX quad[4];
+      const float xs[4] = { 0.0f, float(getWidth()), float(getWidth()), 0.0f };
+      const float ys[4] = { 0.0f, 0.0f, float(getHeight()), float(getHeight()) };
+      for (int i = 0; i < 4; i++) {
+         quad[i].sx       = D3DVALUE(xs[i]);
+         quad[i].sy       = D3DVALUE(ys[i]);
+         quad[i].sz       = D3DVALUE(0.0f);
+         quad[i].rhw      = D3DVALUE(1.0f);
+         quad[i].color    = col;
+         quad[i].specular = D3DRGBA(0.0, 0.0, 0.0, 1.0);
+         quad[i].tu       = D3DVALUE(0.0f);
+         quad[i].tv       = D3DVALUE(0.0f);
+      }
+      pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DVT_TLVERTEX,
+                                                      (void*)quad, 4, D3DDP_DONOTCLIP);
+      pD3DDevice2Vector[deviceMinorId]->EndScene();
+   }
+   d3d5AlphaBlend = 0.0f;
+
+   // D3D5: a frame smaller than the display (the shell's 640x480, d3d5SetLogicalSize) is scaled into the
+   //  largest centred area of the same aspect (full height on a wide screen), black bars beside it; the back buffer
+   //  keeps its content (Blt, no swap)
+   if (surfaceWidth != d3d5DisplayW || surfaceHeight != d3d5DisplayH) {
+      Int32 dw = d3d5DisplayW, dh = d3d5DisplayH;
+      Int32 w  = dw, h = (dw * surfaceHeight) / surfaceWidth;
+      if (h > dh) {
+         h = dh;
+         w = (dh * surfaceWidth) / surfaceHeight;
+      }
+      RECT dst, src, bar;
+      SetRect(&dst, (dw - w) / 2, (dh - h) / 2, (dw - w) / 2 + w, (dh - h) / 2 + h);
+      SetRect(&src, 0, 0, surfaceWidth, surfaceHeight);
+      DDBLTFX fx;
+      memset(&fx, 0, sizeof(fx));
+      fx.dwSize      = sizeof(fx);
+      fx.dwFillColor = 0;
+      if (dst.left > 0) {
+         SetRect(&bar, 0, 0, dst.left, dh);
+         pDDFront->Blt(&bar, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
+         SetRect(&bar, dst.right, 0, dw, dh);
+         pDDFront->Blt(&bar, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
+      }
+      if (dst.top > 0) {
+         SetRect(&bar, 0, 0, dw, dst.top);
+         pDDFront->Blt(&bar, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
+         SetRect(&bar, 0, dst.bottom, dw, dh);
+         pDDFront->Blt(&bar, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
+      }
+      HRESULT bltResult = pDDFront->Blt(&dst, pDDBack, &src, DDBLT_WAIT, NULL);
+      if (bltResult == DDERR_SURFACELOST)
+         d3d5RestoreLost();   // D3D5
+      static bool s_logged = false;
+      if (!s_logged || bltResult != DD_OK) {
+         d3d5Log("flip: frame %d x %d scaled to %d x %d at %d,%d of %d x %d: %s", surfaceWidth, surfaceHeight,
+                 w, h, dst.left, dst.top, dw, dh, bltResult == DD_OK ? "ok" : D3DAppErrorToString(bltResult));
+         s_logged = (bltResult == DD_OK);
+      }
+      return;
+   }
+
    HRESULT result = pDDFront->Flip(NULL, DDFLIP_WAIT);
+   if (result == DDERR_SURFACELOST)
+      d3d5RestoreLost();   // D3D5
    AssertWarn(result == DD_OK, "Error flipping surface!");
+}
+
+// D3D5: the surfaces' memory was lost (another program took the screen).  Dynamix restores them only when
+//  BeginScene reports it (_lock); dxwrapper and dgVoodoo2 report it at Blt/Flip instead, and every later frame then
+//  failed.  Restore refuses while the screen is still away; the next flip tries again.
+void
+Surface::d3d5RestoreLost()
+{
+   if (pDDFront->Restore() != DD_OK)
+      return;
+   HRESULT back = pDDBack->Restore();   // the back buffer belongs to the flip chain: an error here is no failure
+   HRESULT z    = pZBuffer->Restore();
+   flushTextureCache();
+   d3d5Log("lost surfaces restored (back %s, z %s)", back == DD_OK ? "ok" : D3DAppErrorToString(back),
+           z == DD_OK ? "ok" : D3DAppErrorToString(z));
+}
+
+// D3D5: the size the game draws at (getWidth/getHeight, viewport, clip rect) on a flip chain of the
+//  display's size; a size other than the display's is scaled at flip.  GFXD3DDevice::setResolution calls it with the
+//  shell's 640x480 while the display mode stays the desktop size, and with the display size again for the game.
+void
+Surface::d3d5SetLogicalSize(Int32 in_width, Int32 in_height)
+{
+   if (in_width <= 0 || in_height <= 0 || in_width > d3d5DisplayW || in_height > d3d5DisplayH) {
+      in_width  = d3d5DisplayW;
+      in_height = d3d5DisplayH;
+   }
+   if (in_width == surfaceWidth && in_height == surfaceHeight)
+      return;
+   surfaceWidth  = in_width;
+   surfaceHeight = in_height;
+
+   D3DVIEWPORT2 vp;
+   memset(&vp, 0, sizeof(vp));
+   vp.dwSize       = sizeof(D3DVIEWPORT2);
+   vp.dwX          = 0;
+   vp.dwY          = 0;
+   vp.dwWidth      = in_width;
+   vp.dwHeight     = in_height;
+   vp.dvClipX      = 0.0f;
+   vp.dvClipY      = 0.0f;
+   vp.dvClipWidth  = D3DVALUE(in_width);
+   vp.dvClipHeight = D3DVALUE(in_height);
+   vp.dvMinZ       = D3DVALUE(0.0f);
+   vp.dvMaxZ       = D3DVALUE(1.0f);
+   HRESULT result = (pViewport != NULL) ? pViewport->SetViewport2(&vp) : DDERR_GENERIC;
+   d3d5Log("logical size %d x %d on a %d x %d display%s", in_width, in_height, d3d5DisplayW, d3d5DisplayH,
+           result == D3D_OK ? "" : ": SetViewport2 FAILED");
+
+   // the whole back buffer black once, so nothing of the larger frame stays beside a smaller one
+   DDBLTFX fx;
+   memset(&fx, 0, sizeof(fx));
+   fx.dwSize      = sizeof(fx);
+   fx.dwFillColor = 0;
+   if (pDDBack != NULL)
+      pDDBack->Blt(NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &fx);
+   clearZBuffer();
+
+   RectI clipRect;
+   clipRect.upperL.x = 0; clipRect.upperL.y = 0;
+   clipRect.lowerR.x = in_width;
+   clipRect.lowerR.y = in_height;
+   setClipRect(&clipRect);
+}
+
+// D3D5: as OpenGL::Surface::setSurfaceAlphaBlend (stored; drawn at flip)
+void
+Surface::setSurfaceAlphaBlend(ColorF *color, float alpha)
+{
+   if (color != NULL)
+      d3d5AlphaColor = *color;
+   d3d5AlphaBlend = alpha;
 }
 
 
@@ -346,7 +540,7 @@ Surface::_setPalette(GFXPalette *lpPalette, Int32, Int32, bool)
    //
    IDirectDrawPalette* pTempDDPalette = NULL;
    HRESULT result = pDD2Vector[deviceMinorId]->CreatePalette(DDPCAPS_8BIT,
-                                                             lpPalette->color,
+                                                             lpPalette->palette[0].color,   //D3D5: sub-palette 0 = the master colours
                                                              &pTempDDPalette,
                                                              NULL);
    AssertWarn(result == DD_OK, "Unable to create a DD palette object...");
@@ -363,11 +557,13 @@ Surface::_setPalette(GFXPalette *lpPalette, Int32, Int32, bool)
 
    // Let the texture cache know that the palette has changed...
    //
+   TextureMunger::setGammaMap(gamma);   // D3D5: this surface's gamma, before the tables are built
    if (_pTextureCache != NULL)
       _pTextureCache->setPalette(lpPalette, pDDPalette);
 
    ColorF hazeColor;
-   PALETTEENTRY* pHaze = &lpPalette->color[lpPalette->hazeColor & 0xff];
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   PALETTEENTRY* pHaze = &lpPalette->palette[0].color[lpPalette->hazeColor & 0xff];
    hazeColor.red   = float(pHaze->peRed)   / 255.0f;
    hazeColor.green = float(pHaze->peGreen) / 255.0f;
    hazeColor.blue  = float(pHaze->peBlue)  / 255.0f;
@@ -390,8 +586,10 @@ Surface::_setPalette(GFXPalette *lpPalette, Int32, Int32, bool)
 // NOTES 
 //------------------------------------------------------------------------------
 void 
-Surface::_lock()
+//D3D5: GFXSurface::_lock takes the lock mode now (was _lock()); a double lock is not supported, as in OpenGL
+Surface::_lock(const GFXLockMode in_lockMode)
 {
+   AssertFatal(in_lockMode == GFX_NORMALLOCK, "Double lock not supported in D3D mode");   //D3D5
    AssertFatal(pD3DDevice2Vector[deviceMinorId] != NULL,
                "Direct3D::Surface::_lock no device");
    AssertFatal(_pTextureCache != NULL, "Error, no texture cache...");
@@ -908,6 +1106,8 @@ Surface::create(HWND hWnd, Int32 in_width, Int32 in_height, Int32 deviceMinorId)
    pRetSurf->pDDBack->GetSurfaceDesc(&strideDDSD);
    pRetSurf->surfaceWidth  = in_width;
    pRetSurf->surfaceHeight = in_height;
+   pRetSurf->d3d5DisplayW  = in_width;    // D3D5
+   pRetSurf->d3d5DisplayH  = in_height;
    pRetSurf->surfaceStride = strideDDSD.lPitch;
 
    // Ok, now that we have our front, back, and Z- buffers, we need to
@@ -1121,6 +1321,134 @@ Surface::emitTwoPassPoly()
       lmapVertBuff[i].tv *= pEntry->lMapScale.y;
       lmapVertBuff[i].tv += pEntry->lMapOffset.y;
    }
+
+   // D3D5: the two passes are drawn.  Dynamix's emitTwoPassPoly stopped after the coordinates (the same in
+   //  Tribes' obs/gD3DSfc.cpp), so GridRender's terrain (GFX_FILL_TWOPASS, grdRender.cpp setContext) was never drawn.
+   //  The pass setup is Dynamix's own PolyQueue::prepareTwoPassPoly (gD3DPQueue.cpp); the light-map pass multiplies
+   //  the texture already drawn (dest = dest * lightmap).
+   //
+   // Pass 1: the texture (a callback texture is regenerated by the cache)
+   if (_pTextureCache->setCurrentTexture(pEntry->key) == false) {
+      if (pEntry->cb == NULL)
+         _pTextureCache->downloadBitmap(this, (GFXBitmap*)pEntry->key, pEntry->key);
+      else
+         _pTextureCache->downloadBitmap(this, pEntry->cb, pEntry->handle, pEntry->size, pEntry->key);
+   }
+   setShadeEnable(shadeSource != GFX_SHADE_NONE, true);
+#if 0 //D3D5: the haze is its own third pass below, as OpenGL's
+   if (hazeSource != GFX_HAZE_NONE) {
+      setFogEnable(true, true);
+      setRenderState(D3DRENDERSTATE_FOGCOLOR, D3DRGB(hazeColor.r, hazeColor.g, hazeColor.b));
+   } else {
+      setFogEnable(false, true);
+   }
+#else
+   setFogEnable(false, true);
+#endif
+   setColorKey(false, true);
+   setFilterEnable(true, true);
+   setWrapEnable(!pEntry->clamp, true);
+   setZEnable(true, true);
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
+   _pTextureCache->activateCurrentTexture(this);
+   HRESULT result =
+      pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DVT_TLVERTEX,
+                                                      (void*)pD3DTLVertexBuffer, numVerticesEmitted,
+                                                      D3DDP_DONOTCLIP);
+   AssertWarn(result == D3D_OK, avar("Problem emitting two-pass texture: %s", D3DAppErrorToString(result)));
+
+   if (pEntry->lMap == NULL) {
+      emitTwoPassHaze();   // D3D5
+      return;
+   }
+
+   // Pass 2: the light map, key = the light map pointer
+   if (_pTextureCache->setCurrentTexture(DWORD(pEntry->lMap)) == false)
+      _pTextureCache->downloadLightMap(this, pEntry->lMap, DWORD(pEntry->lMap));
+   setShadeEnable(false, true);
+#if 0 //D3D5: the haze is its own third pass below, as OpenGL's
+   if (hazeSource != GFX_HAZE_NONE) {
+      setFogEnable(true, true);
+      setRenderState(D3DRENDERSTATE_FOGCOLOR, D3DRGB(1.0, 1.0, 1.0));
+   } else {
+      setFogEnable(false, true);
+   }
+#else
+   setFogEnable(false, true);
+#endif
+   setColorKey(false, true);
+   setWrapEnable(false, true);
+   setZEnable(true, true);
+   setFilterEnable(true, true);
+   // D3D5: activateCurrentTexture writes the texture's own SRCBLEND/DESTBLEND/BLENDENABLE, so it comes
+   //  first and the multiply blend after it (the other way round the light map replaces the texture)
+   _pTextureCache->activateCurrentTexture(this);
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ZERO);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_SRCCOLOR);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+   result =
+      pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DVT_TLVERTEX,
+                                                      (void*)lmapVertBuff, numVerticesEmitted,
+                                                      D3DDP_DONOTCLIP);
+   AssertWarn(result == D3D_OK, avar("Problem emitting two-pass light map: %s", D3DAppErrorToString(result)));
+   d3d5CountDraw(result);   // D3D5
+   s_d3d5Seen.terrain++;
+   // D3D5: the haze colour back after the light-map pass's white.  The fog colour is
+   //  otherwise set only by SetHazeColorCF/I (gD3DFn.cpp), so every hazed poly drawn after a terrain square
+   //  (shapes, interiors, everything after the terrain) fogged towards white: a white-out that grows with distance.
+   //  OpenGL's haze is its own pass in the haze colour (gOGLFn.cpp HazeTriCache::flushCache).
+   if (hazeSource != GFX_HAZE_NONE)   // D3D5: with the gamma
+      setRenderState(D3DRENDERSTATE_FOGCOLOR, D3DRGB(d3d5GammaF(hazeColor.r), d3d5GammaF(hazeColor.g),
+                                                     d3d5GammaF(hazeColor.b)));
+   emitTwoPassHaze();   // D3D5
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
+}
+
+// D3D5: the haze of a two-pass (terrain) poly once over texture x light map, as OpenGL's
+//  EmitPoly2Pass + HazeTriCache::flushCache (gOGLFn.cpp): an untextured pass in the haze colour, alpha = haze,
+//  SRCALPHA/INVSRCALPHA.  With fog on both passes (the texture towards the haze colour, the light map towards
+//  white) the product, (T(1-h) + Hh)(L(1-h) + h), would be darker than OpenGL's TL(1-h) + Hh wherever the light
+//  map is dark and the haze partial: the mid distance.  The vertex hazer left 1 - haze in the specular alpha.
+void
+Surface::emitTwoPassHaze()
+{
+   if (hazeSource == GFX_HAZE_NONE || numVerticesEmitted < 3)
+      return;
+   D3DTLVERTEX hazeVertBuff[MAX_NUM_VERTICES];
+   memcpy(hazeVertBuff, pD3DTLVertexBuffer, numVerticesEmitted * sizeof(D3DTLVERTEX));
+   const bool inv = isAlphaInverted();
+   for (int i = 0; i < numVerticesEmitted; i++) {
+      float h = 1.0f - float(hazeVertBuff[i].specular >> 24) / 255.0f;
+      if (inv == true)
+         h = 1.0f - h;
+      hazeVertBuff[i].color    = D3DRGBA(d3d5GammaF(hazeColor.r), d3d5GammaF(hazeColor.g),
+                                         d3d5GammaF(hazeColor.b), h);   // D3D5: with the gamma
+      hazeVertBuff[i].specular = D3DRGBA(0.0, 0.0, 0.0, 1.0);
+   }
+   setRenderState(D3DRENDERSTATE_TEXTUREHANDLE, NULL);
+   setFogEnable(false, true);
+   setColorKey(false, true);
+   setZEnable(true, true);
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, inv ? D3DBLEND_SRCALPHA    : D3DBLEND_INVSRCALPHA);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+   HRESULT result =
+      pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DVT_TLVERTEX,
+                                                      (void*)hazeVertBuff, numVerticesEmitted,
+                                                      D3DDP_DONOTCLIP);
+   AssertWarn(result == D3D_OK, avar("Problem emitting two-pass haze: %s", D3DAppErrorToString(result)));
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
 }
 
 
@@ -1144,6 +1472,11 @@ Surface::emitTexturePoly(DWORD      in_key,
 
    // Make sure the texture is set and on the card
    //
+#if 0 //D3D5: Dynamix chose the route by the surface state at the first download, and
+      // the one key (the bitmap pointer) kept that route until the texture was unloaded: the lens flare
+      // (simPlanet.cpp sets setTransparency(TRUE) for every non-OpenGL device) went the colour-key route
+      // and lost its texel alpha; a BMA_TRANSPARENT bitmap first drawn with transparency off kept index 0
+      // as its palette colour.
    if (_pTextureCache->setCurrentTexture(in_key) == false) {
       // We know that:
       //  textured polys are not callback
@@ -1157,6 +1490,33 @@ Surface::emitTexturePoly(DWORD      in_key,
          pTextureCache->downloadBitmap(this, (GFXBitmap*)in_key, in_key);
       }
    }
+#else
+   // D3D5: the route by the bitmap's attribute, as OpenGL's cacheBitmap (gOGLTx.cpp): BMA_TRANSLUCENT
+   //  -> alpha munger (texel alpha from a translucent sub-palette), BMA_TRANSPARENT -> transparent munger
+   //  (index 0 keyed), else normal; a plain bitmap drawn with GFX_ALPHA_TEXTURE takes the alpha munger (as
+   //  OpenGL's packed texture keeps a translucent sub-palette's alpha) under its own key (pointer | 1; bitmap
+   //  pointers are 4-aligned), so one key always holds one route.
+   {
+      const GFXBitmap* pBM = (const GFXBitmap*)in_key;
+      int route = 0;   // 0 normal, 1 alpha, 2 transparent
+      if (pBM != NULL) {
+         if ((pBM->attribute & BMA_TRANSLUCENT) != 0)      route = 1;
+         else if ((pBM->attribute & BMA_TRANSPARENT) != 0) route = 2;
+         else if (alphaSource == GFX_ALPHA_TEXTURE)        route = 1;
+      }
+      DWORD key = in_key;
+      if (route == 1 && pBM != NULL && (pBM->attribute & BMA_TRANSLUCENT) == 0)
+         key = in_key | 1;
+      if (_pTextureCache->setCurrentTexture(key) == false) {
+         if (route == 2)
+            _pTextureCache->downloadTransparentBitmap(this, pBM, key);
+         else if (route == 1)
+            _pTextureCache->downloadAlphaBitmap(this, pBM, key);
+         else
+            pTextureCache->downloadBitmap(this, pBM, key);
+      }
+   }
+#endif
 
    if (shadeSource != GFX_SHADE_NONE)
       setShadeEnable(true, true);
@@ -1178,9 +1538,41 @@ Surface::emitTexturePoly(DWORD      in_key,
    // If this is a bitmap, draw wo/ filtering
    //
    setFilterEnable(!in_bitmapOverride, true);
+   // D3D5: a BMA_TRANSPARENT texture is magnified NEAREST, as OpenGL's cacheBitmap
+   //  (gOGLTx.cpp magFilter), so key-coloured texels are not blended into its edges. 2D bitmaps stay NEAREST
+   //  (Dynamix): OpenGL filters them LINEAR, but the pow2 padding beside a bitmap would then
+   //  bleed into its right and bottom edges.
+   if (in_bitmapOverride == false && in_key != 0 &&
+       (((const GFXBitmap*)in_key)->attribute & BMA_TRANSPARENT) != 0)
+      setRenderState(D3DRENDERSTATE_TEXTUREMAG, D3DFILTER_NEAREST);
+   // D3D5: a texture with mip levels is minified as OpenGL's GL_LINEAR_MIPMAP_NEAREST (one level,
+   //  bilinear) = D3DFILTER_MIPLINEAR in DirectX 5's naming.  Never with $pref::D3D::MipMaps off (one level each).
+   if (in_bitmapOverride == false && _pTextureCache->currentHasMips() == true)
+      setRenderState(D3DRENDERSTATE_TEXTUREMIN, D3DFILTER_MIPLINEAR);
 
    // finalize render settings
    _pTextureCache->activateCurrentTexture(this);
+   if (in_bitmapOverride == false) {
+      applyAlphaSourceBlend(true);   // D3D5
+   } else {
+      // D3D5: a 2D bitmap blends as the OpenGL device's bitmapDraw (gOGLFn.cpp): never by the scene's
+      //  alpha source (that made see-through menus); SRCALPHA/INVSRCALPHA with vertex alpha = constant
+      //  alpha only when the bitmap is translucent or the constant alpha is not 1; otherwise the munger's blend.
+      const GFXBitmap* pBM = (const GFXBitmap*)in_key;
+      if ((pBM->attribute & BMA_TRANSLUCENT) != 0 || constantAlpha != 1.0f) {
+         UInt32 a = UInt32(constantAlpha * 255.0f);
+         if (isAlphaInverted() == true)
+            a = 255 - a;
+         for (int i = 0; i < numVerticesEmitted; i++)
+            pD3DTLVertexBuffer[i].color = (pD3DTLVertexBuffer[i].color & 0x00ffffff) | (a << 24);
+         const bool inv = isAlphaInverted();
+         setRenderState(D3DRENDERSTATE_SRCBLEND,  inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA);
+         setRenderState(D3DRENDERSTATE_DESTBLEND, inv ? D3DBLEND_SRCALPHA    : D3DBLEND_INVSRCALPHA);
+         setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+         setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+         setRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATEALPHA);
+      }
+   }
 
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN,
@@ -1188,6 +1580,23 @@ Surface::emitTexturePoly(DWORD      in_key,
                                                       (void*)pD3DTLVertexBuffer,
                                                       numVerticesEmitted,
                                                       D3DDP_DONOTCLIP);
+   d3d5CountDraw(result);   // D3D5
+   if (in_bitmapOverride == false) {
+      if (alphaSource == GFX_ALPHA_TEXTURE && transparencyEnabled == true) {
+         if (constantAlpha > s_d3d5Seen.flareAlpha)
+            s_d3d5Seen.flareAlpha = constantAlpha;
+         s_d3d5Seen.flares++;
+      } else if (alphaSource == GFX_ALPHA_ADD && isZEnabled == GFX_ZTEST) {
+         const float w = pD3DTLVertexBuffer[0].rhw;
+         if (s_d3d5Seen.effects == 0 || w > s_d3d5Seen.effectNear)
+            s_d3d5Seen.effectNear = w;
+         if (s_d3d5Seen.effects == 0 || w < s_d3d5Seen.effectFar)
+            s_d3d5Seen.effectFar = w;
+         s_d3d5Seen.effects++;
+      } else if (alphaSource != GFX_ALPHA_NONE && isZEnabled == GFX_ZTEST) {
+         s_d3d5Seen.others++;   // translucent effects and shadows
+      }
+   }
    AssertWarn(result == D3D_OK, avar("Problem emitting polygon: %s",
                                      D3DAppErrorToString(result)));
 }
@@ -1206,18 +1615,8 @@ Surface::emitConstantPoly()
    else
       setFogEnable(false, true);
    
-   if (alphaSource == GFX_ALPHA_CONSTANT ||
-       alphaSource == GFX_ALPHA_FILL) {
-      setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_SRCALPHA);
-      setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_INVSRCALPHA);
-      setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
-      setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
-   } else {
-      setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
-      setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
-      setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
-      setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
-   }
+   // D3D5: every alpha source as the OpenGL device (was CONSTANT/FILL only; VERTEX/ADD/SUB drew opaque)
+   applyAlphaSourceBlend(false);
 
    setZEnable(isZEnabled, true);
    setRenderState(D3DRENDERSTATE_TEXTUREHANDLE, NULL);
@@ -1231,10 +1630,80 @@ Surface::emitConstantPoly()
                                      D3DAppErrorToString(result)));
 }
 
-void 
-Surface::emitLine()
+//------------------------------------------------------------------------------
+// D3D5 (written for this release, not Dynamix's): the blend for the current alpha source, as the
+//  shipped OpenGL device's SetAlphaSource (gOGLFn.cpp) sets it.  This device took the blend only from the
+//  texture munger, so CONSTANT/VERTEX/ADD/SUB textured polys drew opaque (ADD: a glow on a black square).
+//  Called after activateCurrentTexture, which writes the munger's own blend.  NONE and TEXTURE keep the
+//  munger's blend on textured polys (transparent and alpha bitmaps carry their own); untextured they are opaque.
+//  A driver with "backwards alpha" (driverAlphaInverted) stores 255 - alpha, so SRCALPHA and INVSRCALPHA swap.
+//  The vertex alpha comes from vertexAlpher (setAlphaConstant for ADD/SUB, as OpenGL uses m_constantAlpha).
+//------------------------------------------------------------------------------
+void
+Surface::applyAlphaSourceBlend(const bool in_textured)
+{
+   const bool inv = isAlphaInverted();
+   const D3DBLEND srcA    = inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA;
+   const D3DBLEND invSrcA = inv ? D3DBLEND_SRCALPHA    : D3DBLEND_INVSRCALPHA;
+
+   switch (alphaSource) {
+     case GFX_ALPHA_TEXTURE:
+      // D3D5: as OpenGL (SRC_ALPHA/ONE_MINUS_SRC_ALPHA, MODULATE): texture alpha times the constant
+      //  alpha (lens flare, simPlanet.cpp); with the munger's blend the flare drew opaque
+      if (in_textured == false)
+         goto opaque;
+     case GFX_ALPHA_CONSTANT:
+     case GFX_ALPHA_VERTEX:
+     case GFX_ALPHA_FILL:
+      setRenderState(D3DRENDERSTATE_SRCBLEND,  srcA);
+      setRenderState(D3DRENDERSTATE_DESTBLEND, invSrcA);
+      break;
+     case GFX_ALPHA_ADD:
+      setRenderState(D3DRENDERSTATE_SRCBLEND,  srcA);
+      setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ONE);
+      break;
+     case GFX_ALPHA_SUB:
+      setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ZERO);
+      setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_INVSRCCOLOR);
+      break;
+     default:   // GFX_ALPHA_NONE
+     opaque:
+      if (in_textured == false) {
+         setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
+         setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
+         setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
+         setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
+      }
+      return;
+   }
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+   // The vertex colour and alpha must reach the pixel: DECAL (setShadeEnable(false)) ignores both.
+   //  setShadeNone writes white RGB, so MODULATEALPHA changes only the alpha then.
+   if (in_textured == true)
+      setRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATEALPHA);
+}
+
+//------------------------------------------------------------------------------
+// D3D5: lines and points drawn opaque, untextured and unfogged, as the OpenGL device's DrawLine2d /
+//  DrawPoint (setBlendMode(GL_ONE, GL_ZERO)); this device left whatever the last poly had set.
+//------------------------------------------------------------------------------
+void
+Surface::set2dPrimitiveState()
 {
    setRenderState(D3DRENDERSTATE_TEXTUREHANDLE, NULL);
+   setRenderState(D3DRENDERSTATE_SRCBLEND,  D3DBLEND_ONE);
+   setRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_ZERO);
+   setRenderState(D3DRENDERSTATE_BLENDENABLE,      false);
+   setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, false);
+   setRenderState(D3DRENDERSTATE_COLORKEYENABLE,   false);
+   setFogEnable(false, true);
+}
+
+void
+Surface::emitLine()
+{
+   set2dPrimitiveState();
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_LINELIST,
                                                       D3DVT_TLVERTEX,
@@ -1242,6 +1711,10 @@ Surface::emitLine()
                                                       D3DDP_DONOTCLIP);
    AssertWarn(result == D3D_OK, avar("Problem emitting line: %s",
                                      D3DAppErrorToString(result)));
+   // D3D5: the end pixel too, as OpenGL's DrawLine2d draws both end points as GL_POINTS
+   //  (gOGLFn.cpp); D3D's line rule leaves the last pixel out (rectangle corners with a gap)
+   pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_POINTLIST, D3DVT_TLVERTEX,
+                                                   (void*)&pD3DTLVertexBuffer[1], 1, D3DDP_DONOTCLIP);
 
    // Point has been queued, we can zero the emitted vertices...
    //
@@ -1249,10 +1722,38 @@ Surface::emitLine()
    GFXMetrics.incRenderedPolys();
 }
 
+//------------------------------------------------------------------------------
+// D3D5: a filled 2D rect (DrawRect_f) as the OpenGL device's: untextured, unfogged, not
+//  by the scene's alpha source; ONE/ZERO, or SRCALPHA/INVSRCALPHA (vertex alpha = constant alpha) when the
+//  constant alpha is not 1. Dynamix sent it through emitPoly/emitConstantPoly, which took the alpha-source
+//  blend the 3D scene left (ADD = additive rects).
+//------------------------------------------------------------------------------
+void
+Surface::emitRect2d()
+{
+   set2dPrimitiveState();
+   if (constantAlpha != 1.0f) {
+      const bool inv = isAlphaInverted();
+      setRenderState(D3DRENDERSTATE_SRCBLEND,  inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA);
+      setRenderState(D3DRENDERSTATE_DESTBLEND, inv ? D3DBLEND_SRCALPHA    : D3DBLEND_INVSRCALPHA);
+      setRenderState(D3DRENDERSTATE_BLENDENABLE,      true);
+      setRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, true);
+   }
+   HRESULT result =
+      pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN,
+                                                      D3DVT_TLVERTEX,
+                                                      (void*)pD3DTLVertexBuffer, numVerticesEmitted,
+                                                      D3DDP_DONOTCLIP);
+   AssertWarn(result == D3D_OK, avar("Problem emitting rect: %s",
+                                     D3DAppErrorToString(result)));
+   numVerticesEmitted = 0;
+   GFXMetrics.incRenderedPolys();
+}
+
 void 
 Surface::emitPoint()
 {
-   setRenderState(D3DRENDERSTATE_TEXTUREHANDLE, NULL);
+   set2dPrimitiveState();
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_POINTLIST,
                                                       D3DVT_TLVERTEX,
@@ -1292,14 +1793,15 @@ Surface::clearScreen(DWORD in_color)
    AssertFatal(pViewport != NULL, "Error, no viewport to clear...");
 
 
-   if (!((memcmp(&pPalette->color[in_color], &currBGColor, sizeof(PALETTEENTRY)) == 0) &&
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   if (!((memcmp(&pPalette->palette[0].color[in_color], &currBGColor, sizeof(PALETTEENTRY)) == 0) &&
          pBGMaterial != NULL)) {
       // Need to regen the background material...
       //
       IDirect3DMaterial2 *pTempMaterial = NULL;
       D3DMATERIAL         tempMat;
 
-      PALETTEENTRY* pBGColor = &pPalette->color[in_color];
+      PALETTEENTRY* pBGColor = &pPalette->palette[0].color[in_color];
       D3DCOLORVALUE d3dCVal;
 
       if (pBGMaterial != NULL) {
@@ -1310,7 +1812,7 @@ Surface::clearScreen(DWORD in_color)
          hBGMaterial = NULL;
       }
       
-      memcpy(&currBGColor, &pPalette->color[in_color],
+      memcpy(&currBGColor, &pPalette->palette[0].color[in_color],
              sizeof(PALETTEENTRY));
 
       d3dCVal.r = D3DVALUE(pBGColor->peRed)   / D3DVALUE(255);
@@ -1617,7 +2119,17 @@ Surface::enumD3DCallback(LPGUID          lpGUID,
 {
    D3DDeviceDescriptor* pDevDesc = (D3DDeviceDescriptor*)lpUserArg;
 
+#if 0 //D3D5: through dxwrapper (Dd7to9) the software devices ("RGB Emulation", enumerated before the HAL)
+      // report a full hardware description too (seen in a debugger: same caps, dcmColorModel RGB), so the first one taken
+      // would be the software rasterizer. The software devices are known by their GUIDs (d3d.h) and skipped.
    if (lpD3DHWDeviceDesc->dcmColorModel == D3DCOLOR_RGB) {
+#else
+   if ((lpD3DHWDeviceDesc->dcmColorModel == D3DCOLOR_RGB) &&
+       (lpGUID != NULL) &&
+       (memcmp(lpGUID, &IID_IDirect3DRGBDevice,  sizeof(GUID)) != 0) &&
+       (memcmp(lpGUID, &IID_IDirect3DRampDevice, sizeof(GUID)) != 0) &&
+       (memcmp(lpGUID, &IID_IDirect3DMMXDevice,  sizeof(GUID)) != 0)) {
+#endif
       // Device is hardware, check for minimum standards.
       //
       debugBadCard("Found hardware card, beginning capability scan...");
@@ -1630,9 +2142,15 @@ Surface::enumD3DCallback(LPGUID          lpGUID,
          success = false;
       }
       
+#if 0 //D3D5: dwDeviceZBufferBitDepth is a mask of DDBD_ bits; a driver with more than one depth
+      // (AMD on Windows 11 through dxwrapper: 0x500 = DDBD_16|DDBD_32) failed all three equality tests, so no device was valid.
+      // Dynamix's own z-buffer creation above (ddEncDepth & DDBD_32, then 24, then 16) reads it as a mask.
       if ((lpD3DHWDeviceDesc->dwDeviceZBufferBitDepth != DDBD_16) &&
           (lpD3DHWDeviceDesc->dwDeviceZBufferBitDepth != DDBD_24) &&
           (lpD3DHWDeviceDesc->dwDeviceZBufferBitDepth != DDBD_32)) {
+#else
+      if ((lpD3DHWDeviceDesc->dwDeviceZBufferBitDepth & (DDBD_16 | DDBD_24 | DDBD_32)) == 0) {
+#endif
          // device's zbuffer does not meet minimum requirements
          debugBadCard("Insufficient ZBuffer bit depth  (Fatal)");
          success = false;

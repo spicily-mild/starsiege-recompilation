@@ -3,6 +3,9 @@
 #include "gglidedev.h"
 #include "gSGLDev.h"
 #include "gOGLDev.h"
+#ifdef STARSIEGE_D3D5
+#include "gD3DDev.h"
+#endif
 #include "gfxmetrics.h"
 #include "types.h"
 #include "windows.h"
@@ -28,6 +31,9 @@ GetDeviceManager(HWND appWind)
    if(!referenceCount++) {
       GFXSoftwareDevice::startup(appWind);
       OGLDevice::startup(appWind);
+#ifdef STARSIEGE_D3D5
+      GFXD3DDevice::startup(appWind);
+#endif
    }
    
    return(&manager);
@@ -43,6 +49,9 @@ FreeDeviceManager()
    if(!--referenceCount) {
       GFXSoftwareDevice::shutdown();
       OGLDevice::shutdown();
+#ifdef STARSIEGE_D3D5
+      GFXD3DDevice::shutdown();
+#endif
    }
 }
 
@@ -60,10 +69,18 @@ void GFXDeviceManager::enumerateDevices(Int32 &deviceCount, GFXDeviceDescriptor 
    if (OGLDevice::enumerateModes(&devList[deviceCount]) == true) {
       deviceCount++;
    }
+#ifdef STARSIEGE_D3D5
+   // one entry per usable Direct3D device, after the shipped devices so that their places in the list stay
+   deviceCount += GFXD3DDevice::enumerateModes(&devList[deviceCount]);
+#endif
 }
 
 GFXDevice* 
+#ifdef STARSIEGE_D3D5
+GFXDeviceManager::allocateDevice(Int32 deviceId, Int32 deviceMinorId,
+#else
 GFXDeviceManager::allocateDevice(Int32 deviceId, Int32 /*deviceMinorId*/,
+#endif
                                  HWND appWind, HWND clientWind)
 {
    switch(deviceId)
@@ -74,6 +91,10 @@ GFXDeviceManager::allocateDevice(Int32 deviceId, Int32 /*deviceMinorId*/,
          return GFXGlideDevice::create(appWind, clientWind);
       case GFX_OPENGL_DEVICE:
          return OGLDevice::create(appWind, clientWind);
+#ifdef STARSIEGE_D3D5
+      case GFX_D3D_DEVICE:
+         return GFXD3DDevice::create(deviceMinorId, appWind, clientWind);
+#endif
       default:
          AssertFatal(0, "Invalid device ID.");
          return NULL;

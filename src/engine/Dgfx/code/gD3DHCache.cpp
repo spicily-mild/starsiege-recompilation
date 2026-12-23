@@ -227,6 +227,7 @@ HandleCache::getFreeEntry()
       // If the handle has a lightmap associated w/ it, release it from the
       //  gfx cache
       if (retEntry->lMap != NULL) {
+         d3d5UnloadLightMap(retEntry->lMap);   // D3D5
          gfxLightMapCache.release(retEntry->lMap);
          retEntry->lMap = NULL;
       }
@@ -305,13 +306,31 @@ HandleCache::handleSetTextureMap(const GFXBitmap* in_pTexture)
    }
 }
 
+// D3D5: a light map's texture is cached under the light map's pointer
+//  (Surface::emitTwoPassPoly), and GFXLightMapCache::release (p_txcach.cpp) puts the map back on a stack that
+//  allocate pops first: the next light map built (another terrain square) gets the same pointer and drew with the
+//  released map's cached texels, a whole square lit by another square's light map.  The cached copy is unloaded
+//  before each release, as OpenGL's HandleSetLightMap flushes it (gOGLFn.cpp, flushLightMap) and Glide marks its
+//  entries' light maps not downloaded (glidesfc.cpp, lMapInfo.driverSeqCount).
+void
+HandleCache::d3d5UnloadLightMap(GFXLightMap* in_pLMap)
+{
+   if (in_pLMap == NULL || pSurface == NULL)
+      return;
+   TextureCache* pTxCache = pSurface->getTextureCacheAlways();
+   if (pTxCache != NULL && pTxCache->setCurrentTexture(DWORD(in_pLMap)) == true)
+      pTxCache->flagCurrentForRecache();
+}
+
 void 
 HandleCache::handleSetLightMap(GFXLightMap* in_pLMap)
 {
    AssertFatal(currentEntry != NULL, "Error, no entry to set texture for...");
 
-   if (currentEntry->lMap != NULL)
+   if (currentEntry->lMap != NULL) {
+      d3d5UnloadLightMap(currentEntry->lMap);   // D3D5
 		gfxLightMapCache.release(currentEntry->lMap);
+   }
    
    // If the texture is currently in the texturecache, we need to flag it as
    //  needing a recache...
@@ -340,6 +359,7 @@ HandleCache::flush()
          // If the handle has a lightmap associated w/ it, release it from the
          //  gfx cache
          if (pEntry->lMap != NULL) {
+            d3d5UnloadLightMap(pEntry->lMap);   // D3D5
             gfxLightMapCache.release(pEntry->lMap);
             pEntry->lMap = NULL;
          }

@@ -50,7 +50,8 @@
   "game/code/ssActiveArray.cpp": "game/code/ssGuiChatController.cpp"
  },
  "exclude": [
-  "ssTest"
+  "ssTest",
+  "engine/Dgfx/code/gD3D"
  ],
  "state": "state",
  "functions": "ghidra_functions.txt",

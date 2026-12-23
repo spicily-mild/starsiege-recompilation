@@ -140,6 +140,7 @@ class TextureCache {
   public:
    Int32 frameU;
 
+   bool currentHasMips() const;   // D3D5
    void setPalette(GFXPalette*         pGFXPalette,
                            IDirectDrawPalette* pDDPalette);
 

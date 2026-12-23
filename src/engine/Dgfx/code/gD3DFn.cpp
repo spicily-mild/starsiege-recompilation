@@ -113,14 +113,15 @@ setShadeConstant(Surface*             pSurface,
 {
    float oldAlpha = float(io_pVertex->color >> 24) / 255.0f;
    if (pSurface->fillMode != GFX_FILL_CONSTANT) {
+      // D3D5: red, green, blue (Dynamix passed r, b, g: green and blue swapped)
       io_pVertex->color = D3DRGBA(pSurface->shadeColor.r,
-                                  pSurface->shadeColor.b,
                                   pSurface->shadeColor.g,
+                                  pSurface->shadeColor.b,
                                   oldAlpha);
    } else {
       io_pVertex->color = D3DRGBA(pSurface->shadeColor.r * pSurface->fillColor.r,
-                                  pSurface->shadeColor.b * pSurface->fillColor.g,
-                                  pSurface->shadeColor.g * pSurface->fillColor.b,
+                                  pSurface->shadeColor.g * pSurface->fillColor.g,
+                                  pSurface->shadeColor.b * pSurface->fillColor.b,
                                   oldAlpha);
    }
 }
@@ -163,7 +164,9 @@ setAlphaConstant(Surface*             io_pSurface,
                  const GFXColorInfoF* /*in_c*/)
 {
    UInt32 alphaMask  = UInt32(io_pSurface->constantAlpha * 255.0f);
-   if (io_pSurface->isAlphaInverted() == false) {
+   // D3D5: 255 - alpha only for a "backwards alpha" driver, as setAlphaNone and the texture mungers
+   //  (gD3DTxMng.cpp mungeEntry); Dynamix had the test reversed, so constant alpha 1.0 drew invisible
+   if (io_pSurface->isAlphaInverted() == true) {
       alphaMask = 255 - alphaMask;
    }
    alphaMask <<= 24;
@@ -177,7 +180,9 @@ setAlphaVertex(Surface*             io_pSurface,
                const GFXColorInfoF* in_c)
 {
    UInt32 alphaMask  = UInt32(in_c->alpha * 255.0f);
-   if (io_pSurface->isAlphaInverted() == false) {
+   // D3D5: 255 - alpha only for a "backwards alpha" driver, as setAlphaNone and the texture mungers
+   //  (gD3DTxMng.cpp mungeEntry); Dynamix had the test reversed, so constant alpha 1.0 drew invisible
+   if (io_pSurface->isAlphaInverted() == true) {
       alphaMask = 255 - alphaMask;
    }
    alphaMask <<= 24;
@@ -276,16 +281,48 @@ DrawRect_f(      GFXSurface* io_pSurface,
                  float       in_w,
                  DWORD       in_color)
 {
+   // D3D5: clip to the surface's clip rect and cover lowerR, as the OpenGL device's DrawRect_f does.
+   //  Dynamix's D3D filled the whole rect: a GUI redraw clipped to the cursor's region blacked out the rest.
+   RectI clippedRect = *in_rect;
+   if(!rectClip(&clippedRect, io_pSurface->getClipRect()))
+      return;
+   in_rect = &clippedRect;
+
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    D3DTLVERTEX* pCurrent;
    
    float rectZ = convertWToZ(in_w);
    
-   PALETTEENTRY& rColor = io_pSurface->getPalette()->color[in_color];
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   PALETTEENTRY& rColor = io_pSurface->getPalette()->palette[0].color[in_color];
    float red   = float(rColor.peRed)   / 255.0f;
    float green = float(rColor.peGreen) / 255.0f;
    float blue  = float(rColor.peBlue)  / 255.0f;
+#if 0 //D3D5: alpha 255 always, no constant shade; specular, rhw, tu/tv left stale
    DWORD d3dColor = D3DRGB(red, green, blue);
+#else
+   // as OpenGL setupGLConstantIndexedColor: colour x constant shade, alpha = constant alpha
+   if (pSurface->shadeSource == GFX_SHADE_CONSTANT) {
+      red   *= pSurface->shadeColor.r;
+      green *= pSurface->shadeColor.g;
+      blue  *= pSurface->shadeColor.b;
+   }
+   red   = pSurface->d3d5GammaF(red);     // D3D5: after the shade, as OpenGL
+   green = pSurface->d3d5GammaF(green);
+   blue  = pSurface->d3d5GammaF(blue);
+   float alpha = pSurface->constantAlpha;
+   if (pSurface->isAlphaInverted() == true)
+      alpha = 1.0f - alpha;
+   DWORD d3dColor = D3DRGBA(red, green, blue, alpha);
+   float rectRhw  = 1.0f;
+   for (int v = 0; v < 4; v++) {
+      D3DTLVERTEX* pV = pSurface->getPCurrVertex() + v;
+      pV->specular = D3DRGBA(0.0, 0.0, 0.0, 1.0);   // fog factor 1 = no fog
+      pV->rhw      = rectRhw;
+      pV->tu       = 0.0f;
+      pV->tv       = 0.0f;
+   }
+#endif
 
    pCurrent = pSurface->getPCurrVertex();
    pCurrent->sx    = D3DVALUE(in_rect->upperL.x);
@@ -295,34 +332,41 @@ DrawRect_f(      GFXSurface* io_pSurface,
    pSurface->incCurrVertex();
    
    pCurrent = pSurface->getPCurrVertex();
-   pCurrent->sx    = D3DVALUE(in_rect->lowerR.x);
+   pCurrent->sx    = D3DVALUE(in_rect->lowerR.x + 1);
    pCurrent->sy    = D3DVALUE(in_rect->upperL.y);
    pCurrent->sz    = D3DVALUE(rectZ);
    pCurrent->color = d3dColor;
    pSurface->incCurrVertex();
    
    pCurrent = pSurface->getPCurrVertex();
-   pCurrent->sx    = D3DVALUE(in_rect->lowerR.x);
-   pCurrent->sy    = D3DVALUE(in_rect->lowerR.y);
+   pCurrent->sx    = D3DVALUE(in_rect->lowerR.x + 1);
+   pCurrent->sy    = D3DVALUE(in_rect->lowerR.y + 1);
    pCurrent->sz    = D3DVALUE(rectZ);
    pCurrent->color = d3dColor;
    pSurface->incCurrVertex();
    
    pCurrent = pSurface->getPCurrVertex();
    pCurrent->sx    = D3DVALUE(in_rect->upperL.x);
-   pCurrent->sy    = D3DVALUE(in_rect->lowerR.y);
+   pCurrent->sy    = D3DVALUE(in_rect->lowerR.y + 1);
    pCurrent->sz    = D3DVALUE(rectZ);
    pCurrent->color = d3dColor;
    pSurface->incCurrVertex();
    
    // Make sure we emit through the function table...
    //
+#if 0 //D3D5: emitPoly -> emitConstantPoly took the scene's alpha-source blend
    io_pSurface->setFillMode(GFX_FILL_CONSTANT);
    
    int storeZTest = pSurface->isZEnabled;
    io_pSurface->setZTest(GFX_NO_ZTEST);
    io_pSurface->emitPoly();
    io_pSurface->setZTest(storeZTest);
+#else
+   int storeZTest = pSurface->isZEnabled;
+   io_pSurface->setZTest(GFX_NO_ZTEST);
+   pSurface->emitRect2d();
+   io_pSurface->setZTest(storeZTest);
+#endif
 }
 
 
@@ -398,7 +442,7 @@ bool setupBitmapPoints(Surface *sfc,
    
    pCurr = sfc->getPCurrVertex();
    pCurr[0].sx = float(x0) + float(lscale * x1);
-   pCurr[0].sy = float(y0) + float(lscale * y1);
+   pCurr[0].sy = float(y0) + float(tscale * y1);   // D3D5: Dynamix read lscale here (top-left corner fell when cut on the left)
    pCurr[1].sx = float(x0) + float(rscale * x1);
    pCurr[1].sy = float(y0) + float(tscale * y1);
    pCurr[2].sx = float(x0) + float(rscale * x1);
@@ -406,10 +450,19 @@ bool setupBitmapPoints(Surface *sfc,
    pCurr[3].sx = float(x0) + float(lscale * x1);
    pCurr[3].sy = float(y0) + float(bscale * y1);
 
+   // D3D5: Direct3D 5 puts pixel centres on whole numbers (OpenGL on .5), so a quad with whole-number
+   //  edges samples every pixel exactly between two texels; unfiltered bitmaps then pick either one (ragged
+   //  letters).  Half a pixel up-left puts the texel centres on the pixel centres; the pixels covered are the
+   //  same (top-left fill rule).  The same correction as Tribes 2's d3dOrtho (left/right/top/bottom += 0.5).
+   for(int i = 0; i < 4; i++) {
+      pCurr[i].sx -= 0.5f;
+      pCurr[i].sy -= 0.5f;
+   }
+
    for(int i = 0; i < 4; i++) {
       pCurr[i].sz     = GD3D_ZBUFFERZERO;
-      pCurr->color    = D3DRGB(1.0, 1.0, 1.0);
-      pCurr->specular = D3DRGB(0.0, 0.0, 0.0);
+      pCurr[i].color    = D3DRGB(1.0, 1.0, 1.0);   // D3D5: Dynamix set only corner 0 (pCurr->)
+      pCurr[i].specular = D3DRGB(0.0, 0.0, 0.0);
    }
 
    return true;
@@ -435,11 +488,27 @@ setupBitmapTexCoords(Surface* sfc,
       pCurr[i].rhw = 1.0f;
 }
 
+// D3D5: the flip flag, as the OpenGL device's DrawBitmap2d_f/_rf/_sf do it (Dynamix's D3D ignored in_flip:
+//  a button's right cap, its left cap drawn mirrored, came out unmirrored).
+static void
+setupBitmapTexCoordsFlip(Surface* sfc, GFXFlipFlag in_flip,
+                         float x0, float y0, float x1, float y1)
+{
+   float temp;
+   if ((in_flip & GFX_FLIP_X) != 0) {
+      temp = x1; x1 = x0; x0 = temp;
+   }
+   if ((in_flip & GFX_FLIP_Y) != 0) {
+      temp = y1; y1 = y0; y0 = temp;
+   }
+   setupBitmapTexCoords(sfc, x0, y0, x1, y1);
+}
+
 void 
 DrawBitmap2d_f(GFXSurface*      io_pSurface,
                const GFXBitmap* in_pBM,
                const Point2I*   in_at,
-               GFXFlipFlag      /*in_flip*/)
+               GFXFlipFlag      in_flip)
 {
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    if(!setupBitmapPoints(pSurface,
@@ -448,7 +517,7 @@ DrawBitmap2d_f(GFXSurface*      io_pSurface,
       return;
    }
    
-   setupBitmapTexCoords(pSurface, 0.0f, 0.0f, float(in_pBM->getWidth()), float(in_pBM->getHeight()));
+   setupBitmapTexCoordsFlip(pSurface, in_flip, 0.0f, 0.0f, float(in_pBM->getWidth()), float(in_pBM->getHeight()));
 
    bitmapDraw(pSurface, in_pBM);
 }
@@ -458,7 +527,7 @@ DrawBitmap2d_rf(GFXSurface*      io_pSurface,
                 const GFXBitmap* in_pBM,
                 const RectI*     in_subRegion,
                 const Point2I*   in_at,
-                GFXFlipFlag      /*in_flip*/)
+                GFXFlipFlag      in_flip)
 {
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    if(!setupBitmapPoints(pSurface,
@@ -467,7 +536,7 @@ DrawBitmap2d_rf(GFXSurface*      io_pSurface,
       return;
    }
    
-   setupBitmapTexCoords(pSurface,
+   setupBitmapTexCoordsFlip(pSurface, in_flip,
                         float(in_subRegion->upperL.x),     float(in_subRegion->upperL.y),
                         float(in_subRegion->lowerR.x + 1), float(in_subRegion->lowerR.y + 1));
 
@@ -479,7 +548,7 @@ DrawBitmap2d_sf(GFXSurface*      io_pSurface,
                 const GFXBitmap* in_pBM,
                 const Point2I*   in_at,
                 const Point2I*   in_stretch,
-                GFXFlipFlag      /*in_flip*/)
+                GFXFlipFlag      in_flip)
 {
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    if(!setupBitmapPoints(pSurface,
@@ -488,7 +557,7 @@ DrawBitmap2d_sf(GFXSurface*      io_pSurface,
       return;
    }
    
-   setupBitmapTexCoords(pSurface, 0, 0, float(in_pBM->getWidth()), float(in_pBM->getHeight()));
+   setupBitmapTexCoordsFlip(pSurface, in_flip, 0, 0, float(in_pBM->getWidth()), float(in_pBM->getHeight()));
    bitmapDraw(pSurface, in_pBM);
 }
 
@@ -548,6 +617,9 @@ SetShadeSource(GFXSurface*    io_pSurface,
       break;
 	}
    pSurface->shadeSource = io_ss;
+   // D3D5: the constant shade back to white, as OpenGL's SetShadeSource (gOGLFn.cpp); a CONSTANT
+   //  shade without its own SetConstantShade no longer keeps an earlier (dark) one
+   pSurface->shadeColor.r = pSurface->shadeColor.g = pSurface->shadeColor.b = 1.0f;
 }
 
 
@@ -582,11 +654,13 @@ SetAlphaSource(GFXSurface*    io_pSurface,
 
    switch(io_as) {
      case GFX_ALPHA_NONE:
-     case GFX_ALPHA_TEXTURE:
       pSurface->vertexAlpher = setAlphaNone;
       break;
+     case GFX_ALPHA_TEXTURE:   // D3D5: vertex alpha = constant alpha, as OpenGL (1.0 unless set)
      case GFX_ALPHA_FILL:
      case GFX_ALPHA_CONSTANT:
+     case GFX_ALPHA_ADD:   // D3D5: the engine's later modes; vertex alpha = constant alpha, as OpenGL
+     case GFX_ALPHA_SUB:
       pSurface->vertexAlpher = setAlphaConstant;
       break;
      case GFX_ALPHA_VERTEX:
@@ -597,6 +671,7 @@ SetAlphaSource(GFXSurface*    io_pSurface,
       break;
    }
    pSurface->alphaSource = io_as;
+   pSurface->constantAlpha = 1.0f;   // D3D5: as the OpenGL device's SetAlphaSource
 }
 
 
@@ -616,12 +691,14 @@ SetFillColorCF(      GFXSurface* io_pSurface,
 
 void 
 SetFillColorI(GFXSurface* io_pSurface,
-              Int32       index)
+              Int32       index,
+              DWORD       in_paletteIndex)   //D3D5: the final table passes the sub-palette
 {
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
    AssertFatal(pSurface->getPalette() != NULL, "Error, no surface palette");
    AssertFatal(index >= 0 && index < 256, "Error, bad index");
 
+#if 0 //D3D5: one color[] + transColor[] palette; the engine now has sub-palettes (g_pal.h MultiPalette)
    if (pSurface->alphaSource != GFX_ALPHA_FILL) {
       pSurface->fillColor.r = (pSurface->getPalette()->color[index].peRed)   / 255.0f;
       pSurface->fillColor.g = (pSurface->getPalette()->color[index].peGreen) / 255.0f;
@@ -633,6 +710,18 @@ SetFillColorI(GFXSurface* io_pSurface,
       pSurface->fillColor.b = (pSurface->getPalette()->transColor[index].peBlue)  / 255.0f;
       pSurface->setConstantAlpha((pSurface->getPalette()->transColor[index].peBlue)  / 255.0f);
    }
+#else
+   //D3D5: as OpenGL::SetFillColorI (gOGLFn.cpp): the colour from the named sub-palette,
+   // with a fill alpha its peFlags (translucent sub-palettes carry the alpha there)
+   const PALETTEENTRY* pColors =
+      pSurface->getPalette()->findMultiPalette(in_paletteIndex)->color;
+   pSurface->fillColor.r = pSurface->d3d5GammaF((pColors[index].peRed)   / 255.0f);   // D3D5
+   pSurface->fillColor.g = pSurface->d3d5GammaF((pColors[index].peGreen) / 255.0f);
+   pSurface->fillColor.b = pSurface->d3d5GammaF((pColors[index].peBlue)  / 255.0f);
+   pSurface->fillColor.a = 1.0;
+   if (pSurface->alphaSource == GFX_ALPHA_FILL)
+      pSurface->setConstantAlpha((pColors[index].peFlags) / 255.0f);
+#endif
 }
 
 
@@ -648,9 +737,9 @@ SetHazeColorCF(      GFXSurface* io_pSurface,
    pSurface->hazeColor.b = in_pColor->blue;
    pSurface->hazeColor.a = 1.0;
 
-   D3DCOLOR tempHColor = D3DRGB(pSurface->hazeColor.r,
-                                pSurface->hazeColor.g,
-                                pSurface->hazeColor.b);
+   D3DCOLOR tempHColor = D3DRGB(pSurface->d3d5GammaF(pSurface->hazeColor.r),   // D3D5
+                                pSurface->d3d5GammaF(pSurface->hazeColor.g),
+                                pSurface->d3d5GammaF(pSurface->hazeColor.b));
    pSurface->setRenderState(D3DRENDERSTATE_FOGCOLOR, tempHColor);
 }
 
@@ -663,14 +752,15 @@ SetHazeColorI(GFXSurface* io_pSurface,
    AssertFatal(pSurface->getPalette() != NULL, "Error, no surface palette");
    AssertFatal(index >= 0 && index < 256, "Error, bad index");
 
-   pSurface->hazeColor.r = (pSurface->getPalette()->color[index].peRed)   / 255.0f;
-   pSurface->hazeColor.g = (pSurface->getPalette()->color[index].peGreen) / 255.0f;
-   pSurface->hazeColor.b = (pSurface->getPalette()->color[index].peBlue)  / 255.0f;
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   pSurface->hazeColor.r = (pSurface->getPalette()->palette[0].color[index].peRed)   / 255.0f;
+   pSurface->hazeColor.g = (pSurface->getPalette()->palette[0].color[index].peGreen) / 255.0f;
+   pSurface->hazeColor.b = (pSurface->getPalette()->palette[0].color[index].peBlue)  / 255.0f;
    pSurface->hazeColor.a = 1.0;
 
-   D3DCOLOR tempHColor = D3DRGB(pSurface->hazeColor.r,
-                                pSurface->hazeColor.g,
-                                pSurface->hazeColor.b);
+   D3DCOLOR tempHColor = D3DRGB(pSurface->d3d5GammaF(pSurface->hazeColor.r),   // D3D5
+                                pSurface->d3d5GammaF(pSurface->hazeColor.g),
+                                pSurface->d3d5GammaF(pSurface->hazeColor.b));
    pSurface->setRenderState(D3DRENDERSTATE_FOGCOLOR, tempHColor);
 }
 
@@ -808,6 +898,8 @@ SetFillMode(GFXSurface* io_pSurface,
    Surface* pSurface = static_cast<Surface*>(io_pSurface);
 
    pSurface->fillMode = in_fillMode;
+   // D3D5: the fill colour back to white, as OpenGL's SetFillMode (gOGLFn.cpp)
+   pSurface->fillColor.r = pSurface->fillColor.g = pSurface->fillColor.b = 1.0f;
 }
 
 
@@ -968,7 +1060,14 @@ RegisterTextureCB(GFXSurface*      io_pSurface,
                "Error, lmap not square for CB Texture");
    
    float nearestPow = float(pEntry->lMapSize.x);
+#if 0 //D3D5: Dynamix's (the same in the shelved device in the Tribes source)
    float scale      = float(io_pLMap->size.x-2) / nearestPow;
+#else
+   // the light map's first to last sample centre, as OpenGL (gOGLFn.cpp RegisterTextureCB) and Glide
+   //  (glidesfc.cpp RegisterTextureCB): size-2 left the last row and column out and stretched the rest over the
+   //  square, so neighbouring merged (mid-distance) squares' lighting did not meet at their edges
+   float scale      = float(io_pLMap->size.x-1) / nearestPow;
+#endif
    float offset     = 0.5f / nearestPow;
 
    pEntry->lMapScale(scale, scale);
@@ -1076,11 +1175,18 @@ DrawPoint(      GFXSurface* io_pSurface,
                 float       in_w,
                 DWORD       in_color)
 {
-   float red   = float(io_pSurface->getPalette()->color[in_color].peRed)   / 255.0f;
-   float green = float(io_pSurface->getPalette()->color[in_color].peGreen) / 255.0f;
-   float blue  = float(io_pSurface->getPalette()->color[in_color].peBlue)  / 255.0f;
+   // D3D5: a point outside the clip rectangle is not drawn (as a line end clipped by the
+   //  OpenGL device's DrawLine2d; Dynamix drew it anywhere)
+   if (!rectClip(in_pt, io_pSurface->getClipRect()))
+      return;
 
-   D3DCOLOR color    = D3DRGB(red, green, blue);
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   float red   = float(io_pSurface->getPalette()->palette[0].color[in_color].peRed)   / 255.0f;
+   float green = float(io_pSurface->getPalette()->palette[0].color[in_color].peGreen) / 255.0f;
+   float blue  = float(io_pSurface->getPalette()->palette[0].color[in_color].peBlue)  / 255.0f;
+
+   Surface* pGamma   = static_cast<Surface*>(io_pSurface);   // D3D5
+   D3DCOLOR color    = D3DRGB(pGamma->d3d5GammaF(red), pGamma->d3d5GammaF(green), pGamma->d3d5GammaF(blue));
    D3DCOLOR specular = D3DRGB(0, 0, 0);
 
    Surface* pSurface  = static_cast<Surface*>(io_pSurface);
@@ -1103,11 +1209,21 @@ DrawLine2d(      GFXSurface* io_pSurface,
            const Point2I*    in_en,
                  DWORD       in_color)
 {
-   float red   = float(io_pSurface->getPalette()->color[in_color].peRed)   / 255.0f;
-   float green = float(io_pSurface->getPalette()->color[in_color].peGreen) / 255.0f;
-   float blue  = float(io_pSurface->getPalette()->color[in_color].peBlue)  / 255.0f;
+   // D3D5: clipped to the clip rectangle, as the OpenGL device's DrawLine2d (gOGLFn.cpp rectClip);
+   //  Dynamix drew the line whole, so a control's line could run outside the control
+   Point2I start = *in_st, end = *in_en;
+   if (!rectClip(&start, &end, io_pSurface->getClipRect()))
+      return;
+   in_st = &start;
+   in_en = &end;
 
-   D3DCOLOR color    = D3DRGB(red, green, blue);
+   //D3D5: the master colours are sub-palette 0 (GFXPalette::palette[0]), as the OpenGL device reads them
+   float red   = float(io_pSurface->getPalette()->palette[0].color[in_color].peRed)   / 255.0f;
+   float green = float(io_pSurface->getPalette()->palette[0].color[in_color].peGreen) / 255.0f;
+   float blue  = float(io_pSurface->getPalette()->palette[0].color[in_color].peBlue)  / 255.0f;
+
+   Surface* pGamma   = static_cast<Surface*>(io_pSurface);   // D3D5
+   D3DCOLOR color    = D3DRGB(pGamma->d3d5GammaF(red), pGamma->d3d5GammaF(green), pGamma->d3d5GammaF(blue));
    D3DCOLOR specular = D3DRGB(0, 0, 0);
 
    Surface* pSurface  = static_cast<Surface*>(io_pSurface);
@@ -1130,11 +1246,32 @@ DrawLine2d(      GFXSurface* io_pSurface,
    pSurface->emitLine();
 }
 
+#if 0 //D3D5: left empty by Dynamix; the game calls it (fnFlushTexture) when a bitmap's pixels change
 void 
 FlushTexture(GFXSurface*, const GFXBitmap*, const bool)
 {
 
 }
+#else
+//D3D5: as OpenGL::FlushTexture (the bitmap's cached copy is refreshed); here the cached texture
+// is flagged for a recache, as HandleCache does for a changed texture (gD3DHCache.cpp)
+void 
+FlushTexture(GFXSurface*      io_pSurface,
+             const GFXBitmap* in_pTexture,
+             const bool       /*in_reload*/)
+{
+   if (in_pTexture == NULL)
+      return;
+
+   Surface* pSurface = static_cast<Surface*>(io_pSurface);
+   TextureCache* pTxCache = pSurface->getTextureCacheAlways();
+   if (pTxCache == NULL)
+      return;
+
+   if (pTxCache->setCurrentTexture(DWORD(in_pTexture)) == true)
+      pTxCache->flagCurrentForRecache();
+}
+#endif
 
 
 //------------------------------------------------------------------------------
@@ -1166,12 +1303,14 @@ HandleSetTextureSize(GFXSurface* io_pSurface,
 
 
 #define NOOP_FUNCTIONS
+#if 0 //D3D5: GFXColorModel and the SetColorModel table slot were dropped from the engine
 void 
 SetColorModel(GFXSurface*   /*io_pSurface*/,
               GFXColorModel /*in_colorModel*/)           
 {
    // Nop in DX, always RGB
 }
+#endif
 
 
 void 
@@ -1261,6 +1400,42 @@ DrawBitmap2d_af(      GFXSurface* /*io_pSurface*/,
 }
                         
 
+//------------------------------------------------------------------------------
+// D3D5: the four entries the final FunctionTable (d_funcs.h) gained after this device was
+//  shelved, written for this release after the shipped OpenGL device (gOGLFn.cpp); not Dynamix's.
+//------------------------------------------------------------------------------
+void
+SetZMode(GFXSurface* /*io_pSurface*/,
+         bool        /*wBuffer*/)
+{
+   // As OpenGL::SetZMode: nothing to do, the hardware z test is set per poly
+}
+
+void
+SetClipPlanes(GFXSurface* io_pSurface,
+              const float in_nearDist,
+              const float in_farDist)
+{
+   Surface* pSurface = static_cast<Surface*>(io_pSurface);
+
+   pSurface->nearClipPlane = in_nearDist;
+   pSurface->farClipPlane  = in_farDist;
+}
+
+GFXHazeSource
+GetHazeSource(GFXSurface* io_pSurface)
+{
+   Surface* pSurface = static_cast<Surface*>(io_pSurface);
+   return pSurface->hazeSource;
+}
+
+float
+GetConstantHaze(GFXSurface* io_pSurface)
+{
+   Surface* pSurface = static_cast<Surface*>(io_pSurface);
+   return pSurface->constantHaze;
+}
+
 }; // namespace Direct3D
 
 
@@ -1272,8 +1447,9 @@ FunctionTable direct3d_table =
 
 	Direct3D::DrawPoint,          // Draw Point 2d
 	Direct3D::DrawLine2d,         // Draw Line 2d
-	Direct3D::DrawCircle2d,       // Draw Circle Outline 2d
-	Direct3D::DrawCircle2d_f,     // Draw Circle Filled 2d
+//D3D5: no circle slots in the final FunctionTable
+//	Direct3D::DrawCircle2d,       // Draw Circle Outline 2d
+//	Direct3D::DrawCircle2d_f,     // Draw Circle Filled 2d
 	Direct3D::DrawRect2d,         // Draw Rectangle 2d
 	Direct3D::DrawRect_f,         // Draw Rectangle 2d, Filled
 
@@ -1306,7 +1482,8 @@ FunctionTable direct3d_table =
 	Direct3D::SetTransparency,
 	Direct3D::SetTextureMap,
 	Direct3D::SetFillMode,
-	Direct3D::SetColorModel,
+//D3D5: no SetColorModel slot in the final FunctionTable
+//	Direct3D::SetColorModel,
 	Direct3D::SetTexturePerspective,
 
 	Direct3D::RegisterTexture,
@@ -1323,5 +1500,10 @@ FunctionTable direct3d_table =
 	Direct3D::ClearZBuffer,
    Direct3D::SetTextureWrap,
    
-   Direct3D::FlushTexture
+   Direct3D::FlushTexture,
+   //D3D5: the final table's last four slots (Borland would leave missing ones NULL silently)
+   Direct3D::SetZMode,
+   Direct3D::SetClipPlanes,
+   Direct3D::GetHazeSource,
+   Direct3D::GetConstantHaze
 };

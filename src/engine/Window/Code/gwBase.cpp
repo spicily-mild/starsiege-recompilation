@@ -241,7 +241,13 @@ LRESULT CALLBACK WndTrap(int code, WPARAM wParam, LPARAM lParam)
 void GWWindow::hookCreate(GWWindow* window)
 {
 	hookWindow = window;
+#ifdef STARSIEGE_D3D5
+	// NOT in the released exe. This thread only: Windows Vista and later refuse a hook on all threads here (error 1428),
+	// and the window then gets no messages. Nova's mem.dll does the same for the released exe.
+	hookHandle = SetWindowsHookEx(WH_CBT,(HOOKPROC)WndTrap, hInstance,GetCurrentThreadId());
+#else
 	hookHandle = SetWindowsHookEx(WH_CBT,(HOOKPROC)WndTrap, hInstance,0);
+#endif
 }
 
 void GWWindow::unhookCreate()

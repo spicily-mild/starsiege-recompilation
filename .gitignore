@@ -4,3 +4,10 @@ __pycache__/
 core
 ssm.*.json
 .tools/
+# Not in this repository: game executables, prebuilt objects and libraries, build output.
+*.exe
+*.dll
+*.lib
+*.obj
+*.res
+/build/

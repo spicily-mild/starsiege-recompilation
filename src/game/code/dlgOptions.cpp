@@ -633,6 +633,9 @@ void OptionsDelegate::populateDisplayModeLists()
                continue;
          case GFX_SOFTWARE_DEVICE:
          case GFX_GLIDE_DEVICE:
+#ifdef STARSIEGE_D3D5
+         case GFX_D3D_DEVICE:   // in the released exe: two changed numbers, see d3d5/d3d5.py
+#endif
             if( devices[ i ].flags & GFXDeviceDescriptor::runsFullscreen )
             {
                fullscreenList->addEntryBack( rendererNameToDisplayText( devices[ i ].name ) );

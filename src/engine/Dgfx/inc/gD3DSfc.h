@@ -67,6 +67,10 @@ typedef struct _modeDescription {
    DDSURFACEDESC ddSDesc;
 } modeDescription;
 
+// D3D5: a plain text log (d3d5.log), only while $pref::D3D::Log is true: the modes found, every resolution
+//  change and why a size was or was not used (the release build drops every AssertWarn)
+void d3d5Log(const char* in_fmt, ...);
+
 
 //------------------------------------------------------------------------------
 //-------------------------------------- Direct3D::Surface
@@ -194,7 +198,9 @@ class Surface : public GFXSurface
    //
    Bool _setPalette(GFXPalette *lpPalette, Int32 in_start, Int32 in_count, bool);
    void _setGamma();
-   void _lock();
+//D3D5: GFXSurface::_lock now takes the lock mode
+//   void _lock();
+   void _lock(const GFXLockMode in_lockMode);
    void _unlock();
    void _lockDC();
    void _unlockDC();
@@ -205,6 +211,25 @@ class Surface : public GFXSurface
                                 const bool in_clamp);
    void emitTwoPassPoly();
    void emitConstantPoly();
+   void applyAlphaSourceBlend(const bool in_textured);   // D3D5: the OpenGL device's blend per alpha source
+   void set2dPrimitiveState();     // D3D5: opaque, unfogged, untextured lines and points
+
+   // D3D5: the full-screen tint (damage flash, simGuiTSCtrl.cpp) drawn at flip, as
+   //  OpenGL::Surface::flip; GFXSurface's own setSurfaceAlphaBlend is a no-op
+   ColorF d3d5AlphaColor;
+   float  d3d5AlphaBlend;
+  public:
+   void setSurfaceAlphaBlend(ColorF *color, float alpha);
+  private:
+   // D3D5: the flip chain's size (the display mode). getWidth/getHeight (surfaceWidth/Height) may be
+   //  smaller: the shell's 640x480 is drawn into the top-left of the back buffer and scaled to the screen at flip
+   Int32 d3d5DisplayW;
+   Int32 d3d5DisplayH;
+  public:
+   void  d3d5SetLogicalSize(Int32 in_width, Int32 in_height);
+   Int32 d3d5DisplayWidth() const  { return d3d5DisplayW; }
+   Int32 d3d5DisplayHeight() const { return d3d5DisplayH; }
+  private:
 
   public:
    Surface(Int32 in_deviceMinorId);
@@ -213,6 +238,10 @@ class Surface : public GFXSurface
    // Hack to allow direct access to drawprim for lines and points...
    //
    IDirect3DDevice2* getD3DDevice2() const { return pD3DDevice2Vector[deviceMinorId]; }
+
+   //D3D5: for FlushTexture, which may come while the surface is not locked
+   TextureCache* getTextureCacheAlways() const { return _pTextureCache; }
+   float d3d5GammaF(const float in_c) const;   // D3D5: pow(c, 1/gamma); c itself at 1.0
 
    void  processMessage(const int   in_argc,
                                 const char* in_argv[]);
@@ -254,11 +283,17 @@ class Surface : public GFXSurface
    float  constantAlpha;
    float  constantHaze;
 
+   //D3D5: kept for the final table's SetClipPlanes (as OpenGL::Surface m_nearClipPlane/m_farClipPlane);
+   // this device's z is the engine's near/z as given, so nothing reads them yet
+   float  nearClipPlane;
+   float  farClipPlane;
+
    fnVertexSetAlpha  vertexAlpher;
    fnVertexSetShade  vertexShader;
    fnVertexSetHaze   vertexHazer;
 
-   GFXColorModel     colorModel;
+//D3D5: GFXColorModel was dropped from the engine (no SetColorModel slot in d_funcs.h)
+//   GFXColorModel     colorModel;
    GFXShadeSource    shadeSource;
    GFXAlphaSource    alphaSource;
    GFXHazeSource     hazeSource;
@@ -276,6 +311,11 @@ class Surface : public GFXSurface
    void setZEnable(const int in_state,           const bool in_hardenState = false);
    void setWrapEnable(const bool in_enabled,     const bool in_hardenState = false);
    void setShadeEnable(const bool in_enabled,    const bool in_hardenState = false);
+
+   //D3D5: called by Dynamix's unfinished PolyQueue (gD3DPQueue.cpp) but never written; the queue
+   // is not created by this surface, so neither is reached at run time
+   void setSpecularEnable(const bool in_enabled, const bool in_hardenState = false);
+   void flushPolyQueue();
 
    //-------------------------------------- Function table mappings
    //
@@ -303,16 +343,20 @@ class Surface : public GFXSurface
                                  const DWORD in_bitmapKey      = 0);
    void         emitLine();
    void         emitPoint();
+   void         emitTwoPassHaze();   // D3D5: the haze pass of a two-pass poly, as OpenGL's
+   void         emitRect2d();   // D3D5: DrawRect_f as the OpenGL device's
 
    static Int32 getNumDevices();
    static bool  describeDevice(int deviceNumber, GFXDeviceDescriptor *dev);
    static void  getDeviceResolutions(Int32 in_minorDeviceNumber,
                                              Vector<modeDescription>* resVector);
+   static Int32 getModeDepth(Int32 in_minorDeviceNumber, Int32 in_width, Int32 in_height);   // D3D5
 
    void drawSurface(GFXSurface *lpSourceSurface, const RectI *in_subRegion, const Point2I *in_at);
    void drawSurfaceToBitmap(GFXBitmap* io_pBitmap);
    void flip();						   
 
+   void d3d5RestoreLost();   // D3D5: after DDERR_SURFACELOST at Blt/Flip
    void flushTextureCache();
 };
 

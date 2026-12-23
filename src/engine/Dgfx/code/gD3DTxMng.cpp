@@ -10,6 +10,7 @@
 
 #include "gD3DTxTrans.h"
 #include "gD3DTxMng.h"
+#include <math.h>
 
 
 
@@ -18,6 +19,57 @@
 //--------------------------------------  from TextureMunger
 //
 namespace Direct3D {
+
+//-------------------------------------- D3D5: sub-palettes (written for this release, not Dynamix's)
+//
+void
+TextureMunger::noteSubPalettes(const GFXPalette* in_pPal)
+{
+   numSubPalettes = in_pPal->numPalettes;
+   if (numSubPalettes < 1)
+      numSubPalettes = 1;
+   if (numSubPalettes > MAX_MULTI_PALETTES)
+      numSubPalettes = MAX_MULTI_PALETTES;
+   for (int s = 0; s < numSubPalettes; s++)
+      subPaletteIndex[s] = in_pPal->palette[s].paletteIndex;
+}
+
+// The slot of the bitmap's sub-palette, chosen as GFXPalette::findMultiPalette does:
+//  0xFFFFFFFF or an index no sub-palette has -> sub-palette 0
+Int32
+TextureMunger::subPaletteSlot(const GFXBitmap* in_pTexture) const
+{
+   DWORD index = in_pTexture->paletteIndex;
+   if (index == 0xFFFFFFFF)
+      return 0;
+   for (int s = 0; s < numSubPalettes; s++)
+      if (subPaletteIndex[s] == index)
+         return s;
+   return 0;
+}
+
+//-------------------------------------- D3D5: written for this release, not Dynamix's
+//
+// The map of OpenGL's TextureCache::setPalette (gOGLTx.cpp gammaMap): pow(c, 1/gamma), cut to a byte.
+//  At gamma 1.0 it is exactly the identity (OpenGL's cut could lose one step), so nothing changes there.
+UInt8 TextureMunger::sm_gammaMap[256];
+float TextureMunger::sm_gamma = 0.0f;   // 0 = map not built yet
+
+bool
+TextureMunger::setGammaMap(const float in_gamma)
+{
+   float gamma = (in_gamma > 0.0f) ? in_gamma : 1.0f;
+   if (gamma == sm_gamma)
+      return false;
+   sm_gamma = gamma;
+   for (int i = 0; i < 256; i++) {
+      if (gamma == 1.0f)
+         sm_gammaMap[i] = UInt8(i);
+      else
+         sm_gammaMap[i] = UInt8(pow(float(i) / 255.0f, 1.0f / gamma) * 255.0f);
+   }
+   return true;
+}
 
 //-------------------------------------- renderState members for each Munger
 //
@@ -350,6 +402,9 @@ Munger565Normal::translateBitmap(const GFXBitmap*  in_pTexture,
                "Invalid detail level passed to translateBitmap");
    
    Int32 height   = in_pTexture->height >> in_mipLevel;
+   //D3D5: the table of the bitmap's own sub-palette (see TextureMunger::subPaletteSlot)
+   const UInt16* translationTable = this->translationTable + (subPaletteSlot(in_pTexture) << 8);
+
    Int32 width    = in_pTexture->width  >> in_mipLevel;
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = stride * height;
@@ -382,6 +437,7 @@ Munger565Normal::mungeEntry(UInt16 r, UInt16 g, UInt16 b)
 }
 
 
+#if 0 //D3D5: one palette (color[], transColor[]); replaced below for the sub-palettes
 void 
 Munger565Normal::setPalette(const GFXPalette *in_pPal)
 {
@@ -400,6 +456,41 @@ Munger565Normal::setPalette(const GFXPalette *in_pPal)
       translationTable[i] = mungeEntry(r, g, b);
    }
 }
+#else
+void 
+Munger565Normal::setPalette(const GFXPalette *in_pPal)
+{
+   AssertFatal(in_pPal != NULL, "Error, bogus palette passed to Munger565Normal::setPalette");
+
+   if (sm_gamma == 0.0f)
+      setGammaMap(1.0f);   // D3D5
+   if (translationTable == NULL)
+      translationTable = new UInt16[256 * MAX_MULTI_PALETTES];
+   noteSubPalettes(in_pPal);
+
+   for (int s = 0; s < numSubPalettes; s++) {
+      for (int i = 0; i < 256; i++) {
+         const PALETTEENTRY* pEntry = &(in_pPal->palette[s].color[i]);
+
+         UInt16 r = sm_gammaMap[pEntry->peRed];
+         UInt16 g = sm_gammaMap[pEntry->peGreen];
+         UInt16 b = sm_gammaMap[pEntry->peBlue];
+
+         translationTable[(s << 8) + i] = mungeEntry(r, g, b);
+      }
+      // D3D5: as a colour-keyed (transparent) munger the key is 0 (gD3DTxCache.cpp, DDCOLORKEY 0..0), and
+      //  OpenGL makes exactly index 0 transparent (gOGLTx.cpp dataTransparent).  Dynamix's table gave index 0
+      //  its palette colour (not cut unless black) and let every near-black colour reach 0 (cut: see-through
+      //  GUI panels).  Index 0 -> the key; any other entry equal to the key -> 1 (the lowest blue step).
+      if (beingUsedForTransparency == true) {
+         translationTable[(s << 8) + 0] = 0;
+         for (int i = 1; i < 256; i++)
+            if (translationTable[(s << 8) + i] == 0)
+               translationTable[(s << 8) + i] = 1;
+      }
+   }
+}
+#endif
 
 
 bool 
@@ -505,6 +596,9 @@ Munger555Normal::translateBitmap(const GFXBitmap*  in_pTexture,
               "Warning: stride != width for texture?!?");
    
    Int32 height   = in_pTexture->height >> in_mipLevel;
+   //D3D5: the table of the bitmap's own sub-palette (see TextureMunger::subPaletteSlot)
+   const UInt16* translationTable = this->translationTable + (subPaletteSlot(in_pTexture) << 8);
+
    Int32 width    = in_pTexture->width  >> in_mipLevel;
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = width * height;
@@ -537,6 +631,7 @@ Munger555Normal::mungeEntry(UInt16 r, UInt16 g, UInt16 b)
 }
 
 
+#if 0 //D3D5: one palette (color[], transColor[]); replaced below for the sub-palettes
 void 
 Munger555Normal::setPalette(const GFXPalette *in_pPal)
 {
@@ -555,6 +650,41 @@ Munger555Normal::setPalette(const GFXPalette *in_pPal)
       translationTable[i] = mungeEntry(r, g, b);
    }
 }
+#else
+void 
+Munger555Normal::setPalette(const GFXPalette *in_pPal)
+{
+   AssertFatal(in_pPal != NULL, "Error, bogus palette passed to Munger555Normal::setPalette");
+
+   if (sm_gamma == 0.0f)
+      setGammaMap(1.0f);   // D3D5
+   if (translationTable == NULL)
+      translationTable = new UInt16[256 * MAX_MULTI_PALETTES];
+   noteSubPalettes(in_pPal);
+
+   for (int s = 0; s < numSubPalettes; s++) {
+      for (int i = 0; i < 256; i++) {
+         const PALETTEENTRY* pEntry = &(in_pPal->palette[s].color[i]);
+
+         UInt16 r = sm_gammaMap[pEntry->peRed];
+         UInt16 g = sm_gammaMap[pEntry->peGreen];
+         UInt16 b = sm_gammaMap[pEntry->peBlue];
+
+         translationTable[(s << 8) + i] = mungeEntry(r, g, b);
+      }
+      // D3D5: as a colour-keyed (transparent) munger the key is 0 (gD3DTxCache.cpp, DDCOLORKEY 0..0), and
+      //  OpenGL makes exactly index 0 transparent (gOGLTx.cpp dataTransparent).  Dynamix's table gave index 0
+      //  its palette colour (not cut unless black) and let every near-black colour reach 0 (cut: see-through
+      //  GUI panels).  Index 0 -> the key; any other entry equal to the key -> 1 (the lowest blue step).
+      if (beingUsedForTransparency == true) {
+         translationTable[(s << 8) + 0] = 0;
+         for (int i = 1; i < 256; i++)
+            if (translationTable[(s << 8) + i] == 0)
+               translationTable[(s << 8) + i] = 1;
+      }
+   }
+}
+#endif
 
 
 bool 
@@ -667,6 +797,9 @@ Munger4444Alpha::translateBitmap(const GFXBitmap*  in_pTexture,
    AssertWarn(in_pTexture->width == in_pTexture->stride,
               "Warning: stride != width for texture?!?");
       
+   //D3D5: the table of the bitmap's own sub-palette (see TextureMunger::subPaletteSlot)
+   const UInt16* translationTable = this->translationTable + (subPaletteSlot(in_pTexture) << 8);
+
    Int32 width    = in_pTexture->width  >> in_mipLevel;
    Int32 height   = in_pTexture->height >> in_mipLevel;
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
@@ -715,6 +848,7 @@ Munger4444Alpha::mungeEntry(UInt16 r, UInt16 g, UInt16 b, UInt16 a)
 }
 
 
+#if 0 //D3D5: one palette (color[], transColor[]); replaced below for the sub-palettes
 void 
 Munger4444Alpha::setPalette(const GFXPalette *in_pPal)
 {
@@ -751,6 +885,51 @@ Munger4444Alpha::setPalette(const GFXPalette *in_pPal)
       translationTable[0] = mungeEntry(0, 0, 0, 0);
    }
 }
+#else
+void 
+Munger4444Alpha::setPalette(const GFXPalette *in_pPal)
+{
+   AssertFatal(in_pPal != NULL, "Error, bogus palette passed to Munger4444Alpha::setPalette");
+
+   if (sm_gamma == 0.0f)
+      setGammaMap(1.0f);   // D3D5
+   if (translationTable == NULL)
+      translationTable = new UInt16[256 * MAX_MULTI_PALETTES];
+   noteSubPalettes(in_pPal);
+
+   for (int s = 0; s < numSubPalettes; s++) {
+      // As the OpenGL device (gOGLTx.cpp, TextureCache::setPalette): a translucent sub-palette
+      //  carries its alpha in peFlags; the other types (shade/haze, additive, subtractive,
+      //  no-remap) are opaque.  The old transColor[] is the translucent sub-palette now.
+      bool translucent = (in_pPal->palette[s].paletteType == GFXPalette::TranslucentPaletteType);
+
+      for (int i = 0; i < 256; i++) {
+         const PALETTEENTRY* pEntry = &(in_pPal->palette[s].color[i]);
+
+         UInt16 r = sm_gammaMap[pEntry->peRed];
+         UInt16 g = sm_gammaMap[pEntry->peGreen];
+         UInt16 b = sm_gammaMap[pEntry->peBlue];
+         UInt16 a;
+
+         // D3D5: a translucent sub-palette keeps its alpha in the transparent table too,
+         //  as OpenGL's dataPackedTransparent (gOGLTx.cpp); Dynamix: only when not used for transparency
+         if (translucent == true) {
+            a = pEntry->peFlags;
+         } else {
+            a = 255;
+         }
+
+         translationTable[(s << 8) + i] = mungeEntry(r, g, b, a);
+      }
+
+      if (beingUsedForTransparency == true) {
+         // if we're using this blitter for translucency, then the first
+         //  color entry is completely transparent...
+         translationTable[(s << 8) + 0] = mungeEntry(0, 0, 0, 0);
+      }
+   }
+}
+#endif
 
 
 bool 
@@ -865,6 +1044,9 @@ Munger1555Alpha::translateBitmap(const GFXBitmap*  in_pTexture,
    AssertWarn(in_pTexture->width == in_pTexture->stride,
               "Warning: stride != width for texture?!?");
       
+   //D3D5: the table of the bitmap's own sub-palette (see TextureMunger::subPaletteSlot)
+   const UInt16* translationTable = this->translationTable + (subPaletteSlot(in_pTexture) << 8);
+
    Int32 width    = in_pTexture->width  >> in_mipLevel;
    Int32 height   = in_pTexture->height >> in_mipLevel;
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
@@ -913,6 +1095,7 @@ Munger1555Alpha::mungeEntry(UInt16 r, UInt16 g, UInt16 b, UInt16 a)
 }
 
 
+#if 0 //D3D5: one palette (color[], transColor[]); replaced below for the sub-palettes
 void 
 Munger1555Alpha::setPalette(const GFXPalette *in_pPal)
 {
@@ -949,6 +1132,51 @@ Munger1555Alpha::setPalette(const GFXPalette *in_pPal)
       translationTable[0] = mungeEntry(0, 0, 0, 0);
    }
 }
+#else
+void 
+Munger1555Alpha::setPalette(const GFXPalette *in_pPal)
+{
+   AssertFatal(in_pPal != NULL, "Error, bogus palette passed to Munger1555Alpha::setPalette");
+
+   if (sm_gamma == 0.0f)
+      setGammaMap(1.0f);   // D3D5
+   if (translationTable == NULL)
+      translationTable = new UInt16[256 * MAX_MULTI_PALETTES];
+   noteSubPalettes(in_pPal);
+
+   for (int s = 0; s < numSubPalettes; s++) {
+      // As the OpenGL device (gOGLTx.cpp, TextureCache::setPalette): a translucent sub-palette
+      //  carries its alpha in peFlags; the other types (shade/haze, additive, subtractive,
+      //  no-remap) are opaque.  The old transColor[] is the translucent sub-palette now.
+      bool translucent = (in_pPal->palette[s].paletteType == GFXPalette::TranslucentPaletteType);
+
+      for (int i = 0; i < 256; i++) {
+         const PALETTEENTRY* pEntry = &(in_pPal->palette[s].color[i]);
+
+         UInt16 r = sm_gammaMap[pEntry->peRed];
+         UInt16 g = sm_gammaMap[pEntry->peGreen];
+         UInt16 b = sm_gammaMap[pEntry->peBlue];
+         UInt16 a;
+
+         // D3D5: a translucent sub-palette keeps its alpha in the transparent table too,
+         //  as OpenGL's dataPackedTransparent (gOGLTx.cpp); Dynamix: only when not used for transparency
+         if (translucent == true) {
+            a = pEntry->peFlags;
+         } else {
+            a = 255;
+         }
+
+         translationTable[(s << 8) + i] = mungeEntry(r, g, b, a);
+      }
+
+      if (beingUsedForTransparency == true) {
+         // if we're using this blitter for translucency, then the first
+         //  color entry is completely transparent...
+         translationTable[(s << 8) + 0] = mungeEntry(0, 0, 0, 0);
+      }
+   }
+}
+#endif
 
 
 bool 

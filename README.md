@@ -1,3 +1,35 @@
+# starsiege-recompilation, branch `d3d5`
+
+**This is Starsiege 1.004 almost entirely as it was, with one thing added: Direct3D 5 drawing.** No other feature, fix or
+balance change, and nothing of the Clang port.
+
+**It is made for `Starsiege_4GB.exe` of the SSPDEV 26-29 community install** (Dynamix's 1.004 with the 4 GB flag; 3,615,232 bytes,
+sha256 `e1bf97e4e6d2a7645b81f6d634e921d2c3e94a9c3f72101f5622fa5424c26288`). The tool refuses any other exe.
+
+**Every place where the original code is changed.** 53 bytes in all, and one added section, `.d3d5`:
+
+| Where | Bytes | What | Why |
+|---|---|---|---|
+| file header | 23 | sections, sizes, checksum | Windows must load the new section |
+| `645394`, `6453BC`, `6453D0`, `64542C` | 20 | the four device manager functions | jumps to copies that know Direct3D |
+| `53E5B1`, `53E5B6` | 2 | the options screen | lists Direct3D as a full-screen device |
+| `6B41CC` | 6 | the lens flare | full reach on wide Direct3D pictures; other renderers as before |
+| `8A0A63`, `8A0A69` | 2 | two relocation entries | switched off, because they lie under two of the jumps |
+
+- **[d3d5/README.md](d3d5/README.md)** has the build steps, the settings, what does not work, and commands with which you can check
+  every step against public sources yourself.
+- **Whose work this stands on:** Dynamix, who made the game and wrote and shelved this Direct3D device;
+  [leechristensen/starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation) (tag `v1.004`, commit
+  `ac373bc`), whose source tree this is, with its README below, unchanged;
+  [AltimorTASDK/TribesRebirth](https://github.com/AltimorTASDK/TribesRebirth), where the device files come from; and the Starsiege
+  Players / SSPDEV community for the 4 GB exe.
+- **The Clang port is elsewhere:** branches [main](https://github.com/spicily-mild/starsiege-recompilation/tree/main) and
+  [stable](https://github.com/spicily-mild/starsiege-recompilation/tree/stable). This branch is built with Borland C++ 5.02 only.
+- No game files, executables, prebuilt objects or compilers are included. The README below mentions `reference/exe/` and prebuilt
+  objects: they are in the upstream repository.
+
+---
+
 # starsiege-decompilation
 
 A byte-for-byte reimplementation of `Starsiege.exe` (Dynamix, 1999; Borland C++ 5.02) in C++, and

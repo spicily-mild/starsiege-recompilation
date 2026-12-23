@@ -96,6 +96,7 @@ class HandleCache {
 
    void handleSetTextureMap(const GFXBitmap* in_pTexture);
    void handleSetLightMap(GFXLightMap* in_pLMap);
+   void d3d5UnloadLightMap(GFXLightMap* in_pLMap);   // D3D5
 
 //   void clearTouchMarks();
 

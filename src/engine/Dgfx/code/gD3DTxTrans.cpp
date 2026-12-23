@@ -100,11 +100,14 @@ TxTranslatorClassFact::getNormalMunger(const bool in_transparentMunger)
    //  - Munger565Normal
    //
    int i;
+#if 0 //D3D5: a palettized texture uses the one DirectDraw palette (sub-palette 0); bitmaps of the
+      // other sub-palettes would draw in the wrong colours, so the 16-bit mungers are taken instead
    for (i = 0; i < texFormatVector.size(); i++) {
       if (MungerPalettized::canTranslate(&(texFormatVector[i])) == true) {
          return new MungerPalettized(in_transparentMunger);
       }
    }
+#endif
    for (i = 0; i < texFormatVector.size(); i++) {
       if (Munger565Normal::canTranslate(&(texFormatVector[i])) == true) {
          return new Munger565Normal(in_transparentMunger);

@@ -88,7 +88,20 @@ class TextureMunger : public Munger {
    //
    bool eagerDiscard() const;
 
-   TextureMunger(const bool in_transparentMunger) { }
+   //D3D5: the engine's palette is up to MAX_MULTI_PALETTES sub-palettes, each bitmap names its own
+   // (GFXBitmap::paletteIndex); the 16-bit mungers keep one 256-entry table per sub-palette
+  protected:
+   DWORD subPaletteIndex[MAX_MULTI_PALETTES];
+   Int32 numSubPalettes;
+   void  noteSubPalettes(const GFXPalette* in_pPal);
+   Int32 subPaletteSlot(const GFXBitmap* in_pTexture) const;
+   // D3D5: palette byte -> byte, the same for every munger; read by their setPalette
+   static UInt8 sm_gammaMap[256];
+   static float sm_gamma;
+  public:
+   static bool setGammaMap(const float in_gamma);   // true when the map changed
+
+   TextureMunger(const bool in_transparentMunger) : numSubPalettes(0) { }
    virtual ~TextureMunger() { }
 };
 

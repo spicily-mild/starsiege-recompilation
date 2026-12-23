@@ -12,6 +12,10 @@
 #include "gD3DSfc.h"
 #include "g_pal.h"
 #include "gfxmetrics.h"
+#include "console.h"      // D3D5: $pref::D3D::MipMaps
+
+// D3D5: $pref::D3D::MipMaps, default false; read once per texture cache (= per surface)
+static bool s_d3d5MipMaps = false;
 
 
 // We want to be able to step thru utility functions in debug mode...
@@ -85,6 +89,9 @@ TextureCache::TextureCache(const Int32        in_numEntries,
    }
 
    m_bucketTime = 0;
+
+   s_d3d5MipMaps = (Console != NULL && Console->getBoolVariable("$pref::D3D::MipMaps", false));   // D3D5
+   d3d5Log("mip levels: %s ($pref::D3D::MipMaps)", s_d3d5MipMaps ? "on" : "off");
 }
 
 
@@ -521,6 +528,12 @@ TextureCache::getD3DTexture(const Surface*        in_pSurface,
 //------------------------------------------------------------------------------
 int TextureCache::sm_numBucketEntries = 256;
 
+bool
+TextureCache::currentHasMips() const
+{
+   return pCurrentTexture != NULL && pCurrentTexture->mipLevels > 1;
+}
+
 bool 
 TextureCache::getBucketTexture(const Surface*        in_pSurface,
                                Munger*               io_pMunger,
@@ -534,7 +547,10 @@ TextureCache::getBucketTexture(const Surface*        in_pSurface,
    Int32 mipLevels   = in_pDDSD->dwMipMapCount;
    AssertFatal(width <= 256 && height <= 256, "Out of range size...");
 
-   Int32 wHMip = (mipLevels << 16) | (width << 8) | height;
+   //D3D5, was: Int32 wHMip = (mipLevels << 16) | (width << 8) | height;
+   // D3D5: width 256 << 8 is bit 16, so 2 and 3 levels of a 256-wide texture had one key and
+   //  Load() would have got a source with the wrong number of levels.  Every field has its own bits now.
+   Int32 wHMip = (mipLevels << 20) | (width << 10) | height;
    
    Int32 leastTime  = 0x7fffffff;
    Int32 leastIndex = -1;
@@ -657,6 +673,23 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
    Int32 width     = io_pTexture->getWidth();
    Int32 height    = io_pTexture->getHeight();
    Int32 mipLevels = 1; //io_pTexture->detailLevels;
+   // D3D5: the bitmap's own mip levels, as OpenGL's dumpOGLTexture* (gOGLTx.cpp).  Off unless
+   //  $pref::D3D::MipMaps is set: which mip filter the driver or wrapper really applies cannot be read from the
+   //  code.  Only power-of-two bitmaps whose rows have no padding, never a colour-keyed
+   //  texture (the key is set on the top level only), and never more levels than the size has.
+   if (s_d3d5MipMaps == true &&
+       Surface::D3DDevDescVector[deviceMinorId].canDoMipmaps == true &&
+       io_pTexture->bitDepth == 8 && io_pTexture->detailLevels > 1 &&
+       io_pMunger->setColorKey() == false &&
+       NearestPow(width) == width && NearestPow(height) == height &&
+       io_pTexture->getStride() == width) {
+      mipLevels = io_pTexture->detailLevels;
+      Int32 maxLevels = 1;
+      while (((width >> maxLevels) != 0 && (height >> maxLevels) != 0))
+         maxLevels++;
+      if (mipLevels > maxLevels)
+         mipLevels = maxLevels;
+   }
 
    // Resize to pow of 2 square...
    //
@@ -763,9 +796,13 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
          if (result != DD_OK)
             break;
 
+         if (pMipLevel != pDDSurface2Src)   // D3D5: GetAttachedSurface adds a reference
+            pMipLevel->Release();
          pMipLevel = temp;
       }
    }
+   if (pMipLevel != pDDSurface2Src)
+      pMipLevel->Release();
 
    // At this point, all miplevels of the texture should be translated into the
    //  system memory source texture.  Call Load() to blit from the source
