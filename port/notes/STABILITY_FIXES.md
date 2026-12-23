@@ -5,7 +5,7 @@ overruns and bad or hostile network packets, all in code that stock 1.004 alread
 no new feature. Packet formats are unchanged: it talks to stock 1.004 servers and clients, and the packet checks only
 refuse what a stock peer never sends. Because `src/` changes, the Borland build of this branch is no longer
 byte-identical to 1.004; `main` stays the faithful port. Each fix is marked `stable build` in a comment at its site,
-with the reason; `#line` directives after the fixes keep `__LINE__` everywhere else as in the upstream tree
+with the reason; `#line` directives after the fixes keep `__LINE__` everywhere else as in the starsiege-decompilation tree
 (`linecheck.py`).
 
 Many of the fixes are the source form of patches the community has applied to the 1.003/1.004 exe for years

@@ -43,7 +43,7 @@ Things the gate pinned down that the sources alone did not say [M]:
 - **The control word after exp/pow in the game.** The routines change it as Borland's do (gate above); 1.004's next `__ftol`
   sets 0x0F7F again, clang's inline conversion does not. `port_fpu_ftol_1004()` restores it after the conversion at the
   sites where 1.004's `__ftol` follows in the same function, and at the end of the functions where none follows (RUNTIME_FIXES
-  item 5): there clang goes back to chop at the return, 1.004 at its next `__ftol` after it (README "Not equal to 1.004").
+  item 5): there clang goes back to chop at the return, 1.004 at its next `__ftol` after it (port/README.md "Known differences from 1.004").
 - **`x / 255.0f` and other divisions by a constant** (caller code, not the RTL): bcc32 compiles them as a multiply by an
   80-bit reciprocal constant (1.004 g_cds.cpp `applyGammaCorrection` 0x658dbc: `fld tbyte [0x658ea8]; fmulp`), clang as a divide; the last bit can differ [M for
   that site].
@@ -105,7 +105,7 @@ arguments, and whether bcc32 also skips other float casts, was not looked at [op
 
 - The call sites: clang spills x87 temporaries as 64-bit doubles and Borland may keep 80 bits (or the reverse); that
   is code generation of the callers, outside these files [I].
-- `modf` and `fabs` gated (`float_gate.py` rows `fabs`, `modf`, `modf int`; README "ucrt behind the redirected
+- `modf` and `fabs` gated (`float_gate.py` rows `fabs`, `modf`, `modf int`; port/README.md "Known differences from 1.004": "ucrt behind the redirected
   names"): `fabs` equal; ucrt `modf` gives -0 for the fraction of a negative integral value and NaN for a NaN where Borland
   gives +0; not redirected, as the 13 lines of LS_Fltr.cpp are its own integer macro and src/ has no RTL `modf` call. The gate
   also compares errno after every math call and every error report text (rows `... errno`, `report ...`).

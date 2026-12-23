@@ -41,7 +41,7 @@ helpers were equal in all 59,904 cases [M].
 | 12 | `__FILE__` of the compat objects | build.py `COMPAT_FILE` (`-fmacro-prefix-map=<port>/= -ffile-reproducible`) on both compat compiles: `compat\port_dead_vtable.cpp` | `strings` of the exe: no build-machine path strings [M] (the 66 `/home/runner/...` strings are llvm-mingw's libc++abi) |
 
 ## Not done / open
-- The pow/exp sites without a reset, the `/255.0f` reciprocal multiply, `-ff` and the other known differences: README.md "Not equal to 1.004".
+- The pow/exp sites without a reset, the `/255.0f` reciprocal multiply, `-ff` and the other known differences: port/README.md "Known differences from 1.004".
 - `port/linecheck.py REF FILE...` (the line rule checked: effective `__LINE__` of every line outside a block against the
   as-received tree; exit 1 on a shift). The Borland proof cannot see a shift where no `__LINE__` reaches the bytes.
 - `port/guard.py` (the line-keeping guard) and `port/pp.py` (run the port's clang flags on one file, e.g. `-E`).

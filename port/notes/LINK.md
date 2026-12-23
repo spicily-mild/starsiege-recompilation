@@ -9,7 +9,7 @@ No `--unresolved-symbols`, `--allow-multiple-definition`, `/FORCE` or stub archi
 | Input | How |
 |---|---|
 | 537 C/C++ objects | `build.py objs` (`OUT/obj/<path>.o`) |
-| 24 assembly objects | `port/omf2coff.py` from the upstream tree (`--asmbase`; `.tools/darkstar/*.lib:member`, `src/engine/{Ml,Terrain,Core}/obj/rbobj/*.obj`) to `obj/asm/` |
+| 24 assembly objects | `port/omf2coff.py` from prebuilt files (port/README.md "Requirements"; `--asmbase`; `.tools/darkstar/*.lib:member`, `src/engine/{Ml,Terrain,Core}/obj/rbobj/*.obj`) to `obj/asm/` |
 | skipped lines of link.order | `c0w32.obj`, the `cw32mt.lib:` members (the MinGW CRT, ucrt and the port's compat replace them), `game/code/stdlib.asm` (`__ftol`, `@_stricmp`: nothing in the clang objects references either; clang converts float to int inline and `stricmp` is `port_stricmp`) |
 | port runtime | `port/compat/borland_rtl.c`, `borland_float.c`, `port_rtti_name.cpp`, `port_exports.c` (own flags: `-O2 -march=pentium -mno-sse -fno-strict-aliasing -fwrapv -ffp-contract=off`), `port_dead_vtable.cpp`, `layout_asserts.cpp` (tree flags); all six with `-fmacro-prefix-map=<port>/= -ffile-reproducible` (`COMPAT_FILE`), so `__FILE__` reads `compat\port_dead_vtable.cpp`; the exe holds no build-machine path [M, strings] |
 | 5 resource scripts of ssm.json | `i686-w64-mingw32-windres` on a copy in `OUT/res/` (below) |
