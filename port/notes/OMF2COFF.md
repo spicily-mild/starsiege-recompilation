@@ -148,7 +148,7 @@ exists for a build that wants the flag in the image. All references are DIR32 re
 
 ## Gate result
 
-Command: `python3 -I port/test_omf2coff.py --base <upstream tree> --bindir <llvm-mingw-20261202 bin> --work <scratch folder>
+Command: `python3 -I port/test_omf2coff.py --base <folder with the prebuilt files> --bindir <llvm-mingw-20261202 bin> --work <scratch folder>
 --symbols`, exit 0.
 
 **Gate 1 [M]: 24 of 24 objects pass.** The COFF side is read with llvm-objdump `-h -t -r -s` (not our parser); the OMF side

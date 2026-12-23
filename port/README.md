@@ -1,9 +1,12 @@
 # port/ - the Clang port of Starsiege 1.004
 
-This folder builds the Starsiege 1.004 source of this repository with Clang (llvm-mingw, target `i686-w64-mingw32`)
-into a Windows executable that aims to behave as the 1.004 game does. The same `src/` still builds byte-identical to
-`Starsiege_1004_ssp.exe` with Borland C++ 5.02 (`bin/ssm --build 1004`), so every change made for Clang is either neutral
-for Borland or inside `#ifdef __clang__ ... #else <original> #endif`.
+This folder is this project's own work: it builds the Starsiege 1.004 source of this repository with Clang (llvm-mingw,
+target `i686-w64-mingw32`) into a Windows executable that aims to behave as the 1.004 game does. The source itself started
+as that of [starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation), a separate project
+([what comes from where](../README.md#where-this-comes-from)); "upstream" in the scripts here means that project's commit
+`ac373bc`. Its aim, the same bytes as the 1999 exe from Borland C++ 5.02, is used here as a check:
+`src/` still builds byte-identical to `Starsiege_1004_ssp.exe` with that compiler, so every change made for Clang is
+either neutral for Borland or inside `#ifdef __clang__ ... #else <original> #endif`.
 
 The Clang exe is a different binary: other addresses, other code generation, a different C runtime (MinGW + ucrt, with
 the Borland pieces the game relies on rebuilt in `compat/`). It is meant to read the data, saves and configuration of a
@@ -14,14 +17,14 @@ stock 1.004 install and to talk to stock 1.004 servers and clients. The known di
 - **Clang:** llvm-mingw 20261202 (ucrt, Linux x86_64 host; clang 23.1.7), its `i686-w64-mingw32-*` tools. Other recent
   llvm-mingw releases may work but are not tested.
 - **Python 3** (3.12 used; standard library only).
-- **From the upstream tree** ([leechristensen/starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation),
-  commit `ac373bc`), not included here: the six prebuilt Darkstar libraries in `.tools/darkstar/` (upstream's
-  `scripts/fetch_libs.py` downloads them and checks their hashes) and three prebuilt objects,
+- **Prebuilt assembly code, not included here:** the six Darkstar libraries in `.tools/darkstar/` (`python3
+  scripts/fetch_libs.py` downloads them and checks their hashes) and, from the starsiege-decompilation repository at commit
+  `ac373bc` (the top-level README has the commands), three objects,
   `src/engine/Core/obj/rbobj/types.obj`, `src/engine/Ml/obj/rbobj/m_trig.obj` and
   `src/engine/Terrain/obj/rbobj/mipBlit.obj`. The Clang link converts their code (OMF to COFF, bytes unchanged,
   `omf2coff.py`).
-- **Only for the Borland proof and the runtime tests:** Borland C++ 5.02 and Turbo Assembler 5.2 under wine (see the
-  top-level README, "Setup"), wine (9.0 used).
+- **Only for the Borland proof and the runtime tests:** Borland C++ 5.02 and Turbo Assembler 5.2 under wine (see "Setup" in
+  [starsiege-decompilation's README](https://github.com/leechristensen/starsiege-decompilation/blob/ac373bccf153f176fa3d78e440ac4c4369e71e1f8e9da0feffe9a349e70949be/README.md)), wine (9.0 used).
 - **To run the game:** your own Starsiege 1.004 install. No game files, executables or compilers are in this repository.
 
 ## Paths
@@ -36,7 +39,7 @@ Nothing here assumes a location outside the repository. Set these when the defau
 | `LLVM` | `compat/tests/` | llvm-mingw's `bin` folder | the folder of `i686-w64-mingw32-clang` on `PATH` |
 | `BCC32` | `compat/tests/` | a command that runs Borland's `bcc32.exe` (a wine wrapper) | `bcc32` |
 | `WINEPREFIX` | `compat/tests/` | the wine prefix Borland runs in | wine's default |
-| `UPSTREAM_REF`, `BORLAND_TREE` | `gate.sh` | see `gate.sh` | `ac373bc`, unset |
+| `UPSTREAM_REF`, `BORLAND_TREE` | `gate.sh` | see `gate.sh`; set `UPSTREAM_REF=a8d22f2` (below) | `ac373bc`, unset |
 
 ## Build
 
@@ -57,8 +60,10 @@ relative to `src/`, any case, or a substring such as `engine/Ml/`), `build.py li
 
 ## The Borland proof
 
-This source, built with Borland C++ 5.02, is byte-identical to Starsiege 1.004 (SSP). To check it, set up `ssm` as the
-top-level README describes (the original executables in `reference/exe/`, the three rbobj objects, `.tools/darkstar/`,
+The source, built with Borland C++ 5.02, is byte-identical to Starsiege 1.004 (SSP), the community's edit
+of Dynamix's exe. The check uses `ssm`, starsiege-decompilation's tool. Set it up as
+[that project's README](https://github.com/leechristensen/starsiege-decompilation/blob/ac373bccf153f176fa3d78e440ac4c4369e71e1f8e9da0feffe9a349e70949be/README.md)
+describes (the original executables in `reference/exe/`, the three rbobj objects, `.tools/darkstar/`,
 a config with your Borland and wine paths named by `SSM_CONFIG`), then:
 ```
 bin/ssm --build 1004 scan
@@ -82,8 +87,9 @@ bin/ssm --build 1004 image      # last line: file: identical
 The Borland build must stay byte-identical to 1.004. An edit is either neutral for Borland (`typename`, `this->`, a
 cast, a comment) or guarded `#ifdef __clang__ ... #else original #endif`. Line numbers outside a guarded block must not
 move (`AssertFatal` and friends expand `__LINE__`): `guard.py` and `lnedit.py` make line-neutral blocks, `linecheck.py
-REF FILES` checks the rule against the upstream commit, `linefix.py` repairs it. Files keep latin-1 and their own line
-endings. The port does not change what the game does and fixes no game bug.
+REF FILES` checks the rule against starsiege-decompilation's source, `linefix.py` repairs it. As REF give
+`a8d22f2`, the first commit of branch `d3d5`: it holds the same source as `ac373bc`, which git cannot fetch into this
+repository (its hashes are SHA-256). Files keep latin-1 and their own line endings. The port does not change what the game does and fixes no game bug.
 
 `__BORLANDC__` is renamed `SS_BORLANDC` throughout `src/` (clang cannot define the former, and the MinGW headers test
 it); `SS_BORLANDC=0x520` is defined in `ssm.json`'s flags for Borland and by `build.py` for Clang, so both compilers

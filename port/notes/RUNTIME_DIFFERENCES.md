@@ -276,20 +276,20 @@ gate `tests/float_gate.py` (116 rows, 0 differing) and `run_compat_test.sh` (`rt
 `compat/layout_asserts.cpp`. Also done: `fscanf`/`vfscanf` on the port's scanner (`run_fscanf_test.sh`, which
 also found and fixed `%s` counting its field before the leading white space: `sscanf("  ", "%s", p)` gave 1, Borland -1);
 the guarded block's filter run (`run_seh_test.sh`); `heapcheck` and the `<alloc.h>` constants (`run_heap_test.sh`; ucrt's
-`_HEAPOK` -2 etc. replaced by Borland's values); `1.0f/gamma` divided after each pow as in 1.004 (README); `fgets` on Borland's text mode, `port_fgets`
+`_HEAPOK` -2 etc. replaced by Borland's values); `1.0f/gamma` divided after each pow as in 1.004 (port/README.md); `fgets` on Borland's text mode, `port_fgets`
 (`run_fscanf_test.sh`, 42 fgets cases; ucrt's fgets differs in 8 lines); the relocation symbol under each call is `_port_pow` (3 calls in
 `setupGLConstantIndexedColor`, each after its `fdiv`). Also done (`SILENT_DIFFERENCES.md`): bitfield layout and the old `for` scope proved equal (`run_bitfield_test.sh`,
 `run_forscope_test.sh`), the 84 `-Wconditional-uninitialized` lines read, the argument order checked.
 
-Open (the full list of known differences is README.md "Not equal to 1.004"):
+Open (the full list of known differences is port/README.md "Known differences from 1.004"):
 1. Uninitialised locals: the struct/array locals, and a cdb run on 1.004 for the stack leftovers (UNINIT.md,
    SILENT_DIFFERENCES.md section 3: none edited).
 2. Argument order in explicit `__cdecl`/`__stdcall` calls with two side-effecting arguments, and calls spanning several
    lines (SILENT_DIFFERENCES.md section 4, ARGORDER.md).
-3. Done: `port_matherr_report` -> `port_error_message` in `port_start_1004` (README; `run_matherr_test.sh`).
-4. `modf`, `fabs` gated (README: ucrt's `modf` differs, 0 calls in src/; `fabs` equal). Open: the control word
-   after a driver call other than those reset (README).
-5. The line rule (every `__LINE__` outside a guarded block as in 1.004): `port/linecheck.py ac373bc FILES` (ac373bc: the upstream tree as
+3. Done: `port_matherr_report` -> `port_error_message` in `port_start_1004` (port/README.md; `run_matherr_test.sh`).
+4. `modf`, `fabs` gated (port/README.md: ucrt's `modf` differs, 0 calls in src/; `fabs` equal). Open: the control word
+   after a driver call other than those reset (port/README.md).
+5. The line rule (every `__LINE__` outside a guarded block as in 1.004): `port/linecheck.py ac373bc FILES` (ac373bc: the starsiege-decompilation tree as
    received) found lines shifted in 15 files guarded earlier, whose blocks have no `#line` after them (largest: simInteriorShape.cpp 1426 lines,
    FearMissionEditor.cpp 1105, GWTreeView.cpp 536, simGuiEditCtrl.cpp 511, MissionPlugin.cpp 407, esBasePlugin.cpp 135; 26
    of the shifted or changed lines hold an Assert or `__LINE__`). Repaired with `port/linefix.py`:
