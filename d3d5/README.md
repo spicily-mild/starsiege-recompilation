@@ -33,16 +33,19 @@ screen, which stand for the changed line in `src/game/code/dlgOptions.cpp`.
 
 - **Dynamix** wrote most of a Direct3D 5 device and put it aside. It is in the Tribes source, in `darkstar/Dgfx/obs`. It
   is finished here: made to fit the later engine, its missing parts written, its drawing corrected after the game's OpenGL device.
-- **[leechristensen/starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation)** is the 1.004 source
-  tree this is built from. Its table of addresses is what the new code is linked with.
+- **[leechristensen/starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation)** is a separate project. The
+  1.004 source tree this is built from is its work, and its table of addresses is what the new code is linked with.
 - **[AltimorTASDK/TribesRebirth](https://github.com/AltimorTASDK/TribesRebirth)** is where Dynamix's device files come from.
 - **The Starsiege Players / SSPDEV community** made the 4 GB exe and the install that this is added to.
 
-The branch has three commits, so that each step can be checked by itself:
+The branch starts with three commits, so that each step can be checked by itself:
 
 1. the 1.004 source tree of starsiege-decompilation, unchanged;
 2. Dynamix's Direct3D files, unchanged;
 3. everything written for this release.
+
+Later commits write the READMEs anew and take that project's own documents out of this branch. They change no source file and
+nothing that a build reads.
 
 ## Check it yourself
 
@@ -53,6 +56,7 @@ git -c core.autocrlf=false clone -b d3d5 https://github.com/spicily-mild/starsie
 cd d3d5
 FIRST=$(git rev-list --reverse HEAD | sed -n 1p)
 SECOND=$(git rev-list --reverse HEAD | sed -n 2p)
+THIRD=$(git rev-list --reverse HEAD | sed -n 3p)
 ```
 
 **1. The first commit is the decompilation.**
@@ -109,8 +113,21 @@ This must come out:
 **3. What is ours.** This is the one diff to read:
 
 ```sh
-git diff --stat $SECOND HEAD
-git diff $SECOND HEAD
+git diff --stat $SECOND $THIRD
+git diff $SECOND $THIRD
+```
+
+After it only documents changed. This lists every later change that is not a README or a removed file, and must print nothing:
+
+```sh
+git diff --name-status --diff-filter=d $THIRD HEAD -- . ':!*README.md'
+```
+
+And this lists what was removed: papers, test pieces, the build check and the Dockerfile of starsiege-decompilation, nothing under
+`src`, `ssm` or `d3d5`:
+
+```sh
+git diff --name-only --diff-filter=D $THIRD HEAD
 ```
 
 Of the game's source: 17 files changed, 1471 insertions(+), 73 deletions(-) (`git diff --shortstat $SECOND HEAD -- src`). In
@@ -207,8 +224,8 @@ five of the game's own modules at their place, and 0 bytes may differ from the e
 
 **This is not part of the byte-equal build.** It is left out of the plain 1.004 build, which still gives `Starsiege_1004_ssp.exe` byte
 for byte, sha256 `59f6d94e...`: `bin/ssm --build 1004 scan`, then `link`, then `image` in place of `scan`. That build needs the
-nine files that are left out here: copy them from the clone of the decompilation (step 1 above), and set it up as the README of
-starsiege-decompilation says.
+nine files that are left out here: copy them from the clone of the decompilation (step 1 above), and set it up as the [README of
+starsiege-decompilation](https://github.com/leechristensen/starsiege-decompilation/blob/ac373bccf153f176fa3d78e440ac4c4369e71e1f8e9da0feffe9a349e70949be/README.md) says.
 
 ## Use
 
