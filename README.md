@@ -11,8 +11,7 @@ other feature, repair or balance change. It is built with Borland C++ 5.02, the 
 this one takes its finished code and makes a game to play from it. [Where this comes from](#where-this-comes-from) says who did what.
 
 **Does it run?** Yes, on the one PC it was tested on (Windows 11, an AMD card, dgVoodoo2): the menus and campaign missions were
-played. **It has known faults:** the game crashes when text holds a character that the font does not have, and missions run at
-640x480 until Nova, the add-on in that install, is changed for it. The full list is in [d3d5/README.md](d3d5/README.md).
+played. **It has known faults:** missions run at 640x480 until Nova, the add-on in that install, is changed for it. The full list is in [d3d5/README.md](d3d5/README.md).
 
 **Is there an exe to download?** Not on this page. It holds source code, so for now you, or someone you know, must build it. The result is
 for Windows.
@@ -45,7 +44,7 @@ python3 d3d5/d3d5.py compile --bcc "C:/BC5/BIN/bcc32.exe" --obj build/obj
 python3 d3d5/d3d5.py link --base Starsiege_4GB.exe --obj build/obj --out Starsiege_4GB_D3D5.exe
 ```
 
-The result must have the sha256 that the tool names as release 1. The Linux command, the settings and how to use the exe are in
+The result must have the sha256 that the tool names as release 3. The Linux command, the settings and how to use the exe are in
 [d3d5/README.md](d3d5/README.md).
 
 ## Where this comes from

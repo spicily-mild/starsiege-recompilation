@@ -150,7 +150,7 @@ This must come out (add `--bytes` to see the bytes too):
 
 ```
 Starsiege_4GB_D3D5.exe
-  sha256 e13d3f88bfa4b281601e5632e2f933c0259eff8a71a3a4d6c540de45bc9b463a  (release 1)
+  sha256 1f2620e872d2d576b40d56375121b7c6446a1366bf2a286b133f3dff69828849  (release 3)
 changed bytes in the part of the file that is Starsiege_4GB.exe: 53 of 3615232
   header  000206   1 changed  header: number of sections
   header  000250   2 changed  header: size of the image
@@ -168,12 +168,12 @@ changed bytes in the part of the file that is Starsiege_4GB.exe: 53 of 3615232
   .reloc  8a0a69   1 changed  relocation entry under the jump at 6453bc, switched off
 changed bytes at any other place: 0
 table of imported DLLs and functions: the same
-added at the end: 68096 bytes, the section .d3d5
+added at the end: 72704 bytes, the section .d3d5
 ```
 
 ### What the added code can reach
 
-`d3d5.py link` with `--calls` prints every function and variable of the game that the new section uses, 66 names. By that list and
+`d3d5.py link` with `--calls` prints every function and variable of the game that the new section uses, 68 names. By that list and
 by reading the source:
 
 - **Network:** nothing. No network function is in the list, and the exe's table of imported DLLs is unchanged.
@@ -211,10 +211,10 @@ python3 d3d5/d3d5.py link --base Starsiege_4GB.exe --obj build/obj --out Starsie
 This must come out:
 
 ```
-section .d3d5 at 008b6000: 68096 bytes in the file, 69064 in memory
-Starsiege_4GB_D3D5.exe: 3683328 bytes
-sha256 e13d3f88bfa4b281601e5632e2f933c0259eff8a71a3a4d6c540de45bc9b463a
-this is release 1, byte for byte
+section .d3d5 at 008b6000: 72704 bytes in the file, 74040 in memory
+Starsiege_4GB_D3D5.exe: 3687936 bytes
+sha256 1f2620e872d2d576b40d56375121b7c6446a1366bf2a286b133f3dff69828849
+this is release 3, byte for byte
 ```
 
 It has been built this way on Linux under Wine. The Windows command is the same call without Wine; nobody has run it yet.
@@ -242,19 +242,26 @@ Settings, for example in `defaultPrefs.cs`:
 |---|---|---|
 | `$pref::D3D::DesktopSize` | true | use the desktop's resolution; false: the one chosen in Options |
 | `$pref::D3D::ScaleShell` | true | enlarge the 640x480 menus to the height of the screen |
+| `$pref::D3D::ShellFullRes` | true | draw the 3D views of the menus (vehicles) at the full resolution; false: enlarge them with the menu |
 | `$pref::D3D::MipMaps` | false | smaller textures far away; not tested |
 | `$pref::D3D::Log` | false | write `d3d5.log` in the game folder |
 
 ## Tested, and what is known not to work
 
 **Tested on AMD only:** one PC, Windows 11, Radeon RX 7900 GRE, a 3440x1440 screen, dgVoodoo2 2.87.8, SSPDEV 26-29 with Nova Beta
-v0.6. The menus and campaign missions were played there. The released exe is that build with one change after it: the log is off by
-default.
+v0.6. The menus, the vehicle bay, a multiplayer game and campaign missions were played there, with release 3 too. The repairs for a refused or
+lost picture were tested with a stand-in for Direct3D, not on a real card.
 
-- **The game crashes when text holds a character that the font does not have.** A player reported it. It is not repaired in
-  release 1; the repair is being made.
-- **Missions run at 640x480** until Nova locks the window size for this renderer, as it does for OpenGL. The missions above were
-  played with a Nova changed in that way.
+**Releases.** Release 1: 2026-12-22. Release 3 (2026-12-24, this source) holds release 2, which was never given out: a character that the
+font does not have is a white box and no longer ends the game (a player reported it); Alt-Tab gives its textures back; a screen or
+surface that the card refuses or loses is asked for again; vehicles in the menus are drawn at the screen's full resolution.
+
+- **Missions run at 640x480** until Nova locks the window size for this renderer. The missions above were played with a Nova changed in
+  that way. The change is one line in the last `else` of `Nova::gotosimres()` in Nova Beta v0.6's `Nova_OpenGL.cs`:
+  `if(String::findSubStr($pref::GWC::SIM_FS_DEVICE,"D3D")==0) lockWindowSize(simcanvas);`
+- **The campaign screen can be black** with Nova's "Upscaled" mode and its scripted menus: `Nova_OpenGL.cs` line 855 does not ask whether
+  OpenGL is the renderer. `if($pref::shellScriptGL && $Opengl::Active)` cures it.
+- A loose copy of `Nova_OpenGL.cs` with both changes, beside the exe, is used in place of the one in `Nova.vol`. The release zip holds one.
 - With dxwrapper the picture was bad.
 - After a change from Direct3D to another renderer, Windows' display scaling stays off for the game until it is started again.
 - Not tested: other graphics cards, other Windows versions, Direct3D without dgVoodoo2 on this install, online play with other

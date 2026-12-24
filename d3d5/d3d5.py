@@ -43,7 +43,9 @@ from ssm import omf                                                             
 
 BASE_SIZE = 3615232
 BASE_SHA256 = "e1bf97e4e6d2a7645b81f6d634e921d2c3e94a9c3f72101f5622fa5424c26288"        # Starsiege_4GB.exe
-RELEASE_SHA256 = "e13d3f88bfa4b281601e5632e2f933c0259eff8a71a3a4d6c540de45bc9b463a"     # Starsiege_4GB_D3D5.exe, release 1
+RELEASES = {"e13d3f88bfa4b281601e5632e2f933c0259eff8a71a3a4d6c540de45bc9b463a": "release 1",      # Starsiege_4GB_D3D5.exe; release 2 was never given out
+            "1f2620e872d2d576b40d56375121b7c6446a1366bf2a286b133f3dff69828849": "release 3"}
+RELEASE_SHA256 = "1f2620e872d2d576b40d56375121b7c6446a1366bf2a286b133f3dff69828849"     # what this source makes: release 3
 
 MODULES = ["gD3DDev", "gD3DFn", "gD3DHCache", "gD3DPQueue", "gD3DSfc", "gD3DSfc2", "gD3DTxCache", "gD3DTxMng", "gD3DTxTrans",
            "gdmanag"]
@@ -326,7 +328,7 @@ def link(args):
     got = hashlib.sha256(pe.b).hexdigest()
     print("section .d3d5 at %08x: %d bytes in the file, %d in memory" % (new_va, rsize, vsize))
     print("%s: %d bytes\nsha256 %s" % (args.out, len(pe.b), got))
-    print("this is release 1, byte for byte" if got == RELEASE_SHA256 else "NOT release 1 (%s)" % RELEASE_SHA256)
+    print("this is release 3, byte for byte" if got == RELEASE_SHA256 else "NOT release 3 (%s)" % RELEASE_SHA256)
     if args.calls:
         print("what the new section uses of the game (%d names):" % len(used))
         for n in sorted(used, key=lambda n: (used[n], n)):
@@ -338,7 +340,7 @@ def compare(args):
     """Every changed place of the exe; each must be one of those that README.md lists."""
     a, b = PE(read_base(args.base)), PE(open(args.exe, "rb").read())
     print("%s\n  sha256 %s%s" % (args.exe, hashlib.sha256(b.b).hexdigest(),
-                                 "  (release 1)" if hashlib.sha256(b.b).hexdigest() == RELEASE_SHA256 else ""))
+                                 "  (%s)" % RELEASES[hashlib.sha256(b.b).hexdigest()] if hashlib.sha256(b.b).hexdigest() in RELEASES else ""))
     if len(b.b) < len(a.b):
         sys.exit("shorter than Starsiege_4GB.exe")
     ho = a.st + 40 * a.ns
