@@ -140,6 +140,8 @@ ddEnumModesCallback(LPDDSURFACEDESC lpSurfaceDesc, LPVOID lpContext)
 void 
 Surface::drawSurfaceToBitmap(GFXBitmap* io_pBitmap)
 {
+   if (d3d5Dead == true)   // D3D5 release 2
+      return;
    AssertFatal(pDDFront != NULL, "Error, no buffer to dump...");
    if(io_pBitmap->getWidth() != surfaceWidth ||
       io_pBitmap->getHeight() != surfaceHeight ||
@@ -152,7 +154,8 @@ Surface::drawSurfaceToBitmap(GFXBitmap* io_pBitmap)
    IDirectDrawSurface2* pDDFront = (surfaceWidth != d3d5DisplayW || surfaceHeight != d3d5DisplayH) ? pDDBack : this->pDDFront;
    DDSURFACEDESC ddsdTemp;
    ddsdTemp.dwSize = sizeof(DDSURFACEDESC);
-   pDDFront->Lock(NULL, &ddsdTemp, DDLOCK_SURFACEMEMORYPTR | DDLOCK_WAIT, NULL);
+   if (pDDFront->Lock(NULL, &ddsdTemp, DDLOCK_SURFACEMEMORYPTR | DDLOCK_WAIT, NULL) != DD_OK)
+      return;   // D3D5 release 2: a lost surface has no memory to copy
 
    // D3D5: a 32-bit mode (X8R8G8B8: bytes B, G, R, X) is copied byte for byte; the loop below is 5-6-5
    if (ddsdTemp.dwWidth  > DWORD(surfaceWidth))  ddsdTemp.dwWidth  = surfaceWidth;    // D3D5
@@ -225,7 +228,7 @@ Surface::_setGamma()
    //  map.  The textures already on the card hold the old gamma, so they are unloaded and come back at their
    //  next use (under OpenGL the options slider runs flushTextureCache() for that, and only for OpenGL).
    bool changed = TextureMunger::setGammaMap(gamma);
-   if (changed == true && _pTextureCache != NULL && pPalette != NULL && pDDPalette != NULL) {
+   if (changed == true && _pTextureCache != NULL && pPalette != NULL && d3d5Dead == false) {   // D3D5 release 2: pDDPalette may be NULL
       _pTextureCache->setPalette(pPalette, pDDPalette);
       _pTextureCache->flush();
    }
@@ -572,6 +575,11 @@ Surface::describeDevice(int deviceNumber, GFXDeviceDescriptor *dev)
          k++;
       }
    }
+   if (k == 0) {   // D3D5 release 2: a memory size no mode fits in cannot be true (enumerateModes reads the first
+                   //  and the last entry): every size is listed, the device stays on offer as in release 1
+      for (; k < DevResVector[deviceMinorId]->size(); k++)
+         dev->resolutionList[k] = (*DevResVector[deviceMinorId])[k].res;
+   }
    dev->resolutionCount = k;
    
    // Ok, the device is fully described, and if we're here, it's also valid
@@ -647,6 +655,10 @@ Surface::_setRenderState(const DWORD in_stateType,
                          const DWORD in_state,
                          DWORD* io_pCurrState)
 {
+   if (d3d5Dead == true) {   // D3D5 release 2: no device
+      *io_pCurrState = in_state;
+      return;
+   }
    if (*io_pCurrState != in_state) {
       HRESULT result =
          pD3DDevice2Vector[deviceMinorId]->SetRenderState(in_stateType, in_state);

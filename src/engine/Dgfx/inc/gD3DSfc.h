@@ -357,6 +357,15 @@ class Surface : public GFXSurface
    void flip();						   
 
    void d3d5RestoreLost();   // D3D5: after DDERR_SURFACELOST at Blt/Flip
+
+   // D3D5 release 2 (Alt-Tab, refused devices): "dead" = the card gave no surface; the object only takes the game's calls
+   //  and draws nothing (the canvas code uses getSurface() without a test, SimCanvas::surfaceChanged). "lost" = the
+   //  surfaces' memory is away and Restore is refused; tried again at every lock and flip.
+   bool d3d5Dead;
+   bool d3d5Lost;
+   bool d3d5InScene;
+   bool d3d5NoDraw() const { return d3d5Dead || d3d5Lost; }
+   static GFXSurface* d3d5CreateDead(Int32 in_deviceMinorId, Int32 in_width, Int32 in_height);
    void flushTextureCache();
 };
 

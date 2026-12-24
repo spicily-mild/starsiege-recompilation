@@ -101,6 +101,7 @@ class TextureCache {
    TextureCacheEntry* getFreeEntry();
    void               unloadEntry(TextureCacheEntry* io_pTex);
    void               releaseEntry(TextureCacheEntry* io_pTrash);
+   void               d3d5DropEntry(TextureCacheEntry* io_pEntry);   // D3D5 release 2
 
    void   placeInCache(TextureCacheEntry* io_pEntry);
    void   removeFromCache(TextureCacheEntry* io_pRemove);
@@ -141,6 +142,7 @@ class TextureCache {
    Int32 frameU;
 
    bool currentHasMips() const;   // D3D5
+   bool hasCurrentTexture() const { return pCurrentTexture != NULL; }   // D3D5 release 2
    void setPalette(GFXPalette*         pGFXPalette,
                            IDirectDrawPalette* pDDPalette);
 

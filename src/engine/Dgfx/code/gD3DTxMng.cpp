@@ -48,6 +48,19 @@ TextureMunger::subPaletteSlot(const GFXBitmap* in_pTexture) const
    return 0;
 }
 
+//-------------------------------------- D3D5 release 2 (console): written for the revival, not Dynamix's
+//
+// The bitmap's texels at a mip level.  GFXFont::getCharInfo (g_font.cpp) hands out a bitmap with pBits and no mip
+//  level for a character that is not in the font; a bitmap without a first level is read from pBits.  NULL: none.
+static const UInt8*
+d3d5MipBits(const GFXBitmap* in_pTexture, const Int32 in_mipLevel)
+{
+   const UInt8* pBits = in_pTexture->pMipBits[in_mipLevel];
+   if (pBits == NULL && in_mipLevel == 0)
+      pBits = in_pTexture->pBits;
+   return pBits;
+}
+
 //-------------------------------------- D3D5: written for this release, not Dynamix's
 //
 // The map of OpenGL's TextureCache::setPalette (gOGLTx.cpp gammaMap): pow(c, 1/gamma), cut to a byte.
@@ -264,7 +277,9 @@ MungerPalettized::translateBitmap(const GFXBitmap*  in_pTexture,
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = width * height;
 
-   const UInt8* pSrcBytes = static_cast<const UInt8*>(in_pTexture->pMipBits[in_mipLevel]);
+   const UInt8* pSrcBytes = d3d5MipBits(in_pTexture, in_mipLevel);   // D3D5 release 2
+   if (pSrcBytes == NULL)
+      return;
    UInt8*       pDstBytes = static_cast<UInt8*>(out_pDDTex);
 
    if (stride == width) {
@@ -409,7 +424,9 @@ Munger565Normal::translateBitmap(const GFXBitmap*  in_pTexture,
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = stride * height;
 
-   const UInt8* pSrcBytes = static_cast<const UInt8*>(in_pTexture->pMipBits[in_mipLevel]);
+   const UInt8* pSrcBytes = d3d5MipBits(in_pTexture, in_mipLevel);   // D3D5 release 2
+   if (pSrcBytes == NULL)
+      return;
    UInt16*      pDstWords = static_cast<UInt16*>(out_pDDTex);
 
    if (in_dstStride == (stride * 2)) {
@@ -603,7 +620,9 @@ Munger555Normal::translateBitmap(const GFXBitmap*  in_pTexture,
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = width * height;
 
-   const UInt8* pSrcBytes = static_cast<const UInt8*>(in_pTexture->pMipBits[in_mipLevel]);
+   const UInt8* pSrcBytes = d3d5MipBits(in_pTexture, in_mipLevel);   // D3D5 release 2
+   if (pSrcBytes == NULL)
+      return;
    UInt16*      pDstBytes = static_cast<UInt16*>(out_pDDTex);
 
    if (in_dstStride == (stride * 2)) {
@@ -805,7 +824,9 @@ Munger4444Alpha::translateBitmap(const GFXBitmap*  in_pTexture,
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = width * height;
 
-   const UInt8* pSrcBytes = static_cast<const UInt8*>(in_pTexture->pMipBits[in_mipLevel]);
+   const UInt8* pSrcBytes = d3d5MipBits(in_pTexture, in_mipLevel);   // D3D5 release 2
+   if (pSrcBytes == NULL)
+      return;
    UInt16*      pDstBytes = static_cast<UInt16*>(out_pDDTex);
 
    if (in_dstStride == (stride * 2)) {
@@ -1052,7 +1073,9 @@ Munger1555Alpha::translateBitmap(const GFXBitmap*  in_pTexture,
    Int32 stride   = in_pTexture->stride >> in_mipLevel;
    Int32 numBytes = width * height;
 
-   const UInt8* pSrcBytes = static_cast<const UInt8*>(in_pTexture->pMipBits[in_mipLevel]);
+   const UInt8* pSrcBytes = d3d5MipBits(in_pTexture, in_mipLevel);   // D3D5 release 2
+   if (pSrcBytes == NULL)
+      return;
    UInt16*      pDstBytes = static_cast<UInt16*>(out_pDDTex);
 
    if (in_dstStride == (stride * 2)) {

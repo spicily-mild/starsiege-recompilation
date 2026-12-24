@@ -371,12 +371,60 @@ DrawRect_f(      GFXSurface* io_pSurface,
 
 
 
+// D3D5 release 2 (console): the bitmap GFXFont::getCharInfo (g_font.cpp) gives for a character the font does not
+//  have: no mip level (detailLevels 0, pMipBits[0] NULL).  OpenGL's cacheBitmap (gOGLTx.cpp) loads no picture for
+//  it and bitmapDraw (gOGLFn.cpp) draws it untextured: a solid white box, with the constant alpha.  The same here,
+//  without a texture.  getCharInfo does not set the region either (it is the last character's, or whatever the
+//  stack held), so the size can be any number: the corners are held inside the clip.
+static void
+d3d5StandInBox(Surface* io_pSfc)
+{
+   float le = 0.0f, te = 0.0f;
+   float re = float(io_pSfc->getWidth()), be = float(io_pSfc->getHeight());
+   if (io_pSfc->getFlags() & GFX_DMF_RCLIP) {
+      const RectI* cr = io_pSfc->getClipRect();
+      le = float(cr->upperL.x);
+      te = float(cr->upperL.y);
+      re = float(cr->lowerR.x + 1);
+      be = float(cr->lowerR.y + 1);
+   }
+   le -= 0.5f; te -= 0.5f; re -= 0.5f; be -= 0.5f;   // D3D5 fix 10, setupBitmapPoints
+
+   float alpha = io_pSfc->constantAlpha;
+   if (io_pSfc->isAlphaInverted() == true)
+      alpha = 1.0f - alpha;
+   const DWORD color = D3DRGBA(1.0f, 1.0f, 1.0f, alpha);
+
+   D3DTLVERTEX* pCurr = io_pSfc->getPCurrVertex();
+   for (int i = 0; i < 4; i++) {
+      if (pCurr[i].sx < le) pCurr[i].sx = le;
+      if (pCurr[i].sx > re) pCurr[i].sx = re;
+      if (pCurr[i].sy < te) pCurr[i].sy = te;
+      if (pCurr[i].sy > be) pCurr[i].sy = be;
+      pCurr[i].tu = pCurr[i].tv = 0.0f;
+      pCurr[i].color = color;
+   }
+   for (int j = 0; j < 4; j++)
+      io_pSfc->incCurrVertex();
+   io_pSfc->setZEnable(io_pSfc->isZEnabled, true);
+   io_pSfc->emitRect2d();
+}
+
+
 void bitmapDraw(Surface*         io_pSfc,
                 const GFXBitmap* in_pBM)
 {
    // Scale the bitmaps texture coords to the width and height of the bitmap...
    //
    D3DTLVERTEX* pCurr = io_pSfc->getPCurrVertex();
+   // D3D5 release 2 (console): a bitmap without a size draws nothing (NearestPow never ends on a negative size).
+   //  One without a first mip level is the font's stand-in for a character it does not have (d3d5StandInBox).
+   if (in_pBM->getWidth() <= 0 || in_pBM->getHeight() <= 0)
+      return;
+   if (in_pBM->pMipBits[0] == NULL) {
+      d3d5StandInBox(io_pSfc);
+      return;
+   }
    float hScale = 1.0f/float(NearestPow(in_pBM->getWidth()));
    float vScale = 1.0f/float(NearestPow(in_pBM->getHeight()));
    for (int i = 0; i < 4; i++) {

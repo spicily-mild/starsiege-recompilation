@@ -367,6 +367,7 @@ HandleCache::flush()
          pEntry->inUse = false;
       }
    }
+   currentEntry = NULL;   // D3D5 release 2: it still named the last bitmap, which may be deleted by the next draw
 }
 
 };

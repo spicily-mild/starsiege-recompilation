@@ -145,7 +145,7 @@ GFXD3DDevice::GFXD3DDevice(Int32 in_deviceMinorId, HWND hApp, HWND hSurface )
 
 GFXD3DDevice::~GFXD3DDevice()
 {
-   if (enabled == true)
+   if (enabled == true || surface != NULL)   // D3D5 release 2: setResolution makes a surface without setting enabled
       disable();
 }
 
@@ -171,6 +171,7 @@ GFXD3DDevice::setResolution(Point2I &res, GFXPalette *io_pPalette, DWORD, bool)
       //D3D5, before the shell was scaled: bool keep = inList && surface != NULL && currentSize.x == desk.x && currentSize.y == desk.y;
       // D3D5: the kept test reads the flip chain's size (currentSize may be the shell's 640x480 now)
       bool keep   = inList && surface != NULL &&
+                    static_cast<Direct3D::Surface*>(surface)->d3d5Dead == false &&   // D3D5 release 2
                     static_cast<Direct3D::Surface*>(surface)->d3d5DisplayWidth()  == desk.x &&
                     static_cast<Direct3D::Surface*>(surface)->d3d5DisplayHeight() == desk.y;
       // D3D5: the shell's 640x480 (GoToShellRes/ForceToShellRes, esBasePlugin.cpp) is drawn at 640x480
@@ -238,6 +239,15 @@ GFXD3DDevice::setResolution(Point2I &res, GFXPalette *io_pPalette, DWORD, bool)
       return true;
    } else {
       disable();
+      // D3D5 release 2: a surface that draws nothing (see d3d5CreateDead). currentSize is left as it is: in the menu the
+      //  canvas then asks for its 640x480 at once (GWCanvas::surfaceSwap), a second try that often succeeds
+      surface = Direct3D::Surface::d3d5CreateDead(deviceMinorId, asked.x, asked.y);
+      if (io_pPalette)
+         surface->setPalette(io_pPalette);
+      if (gamma > 0.0f)
+         surface->setGamma(gamma);
+      if (Console != NULL)
+         Console->printf("Direct3D: the card refused the screen (%d x %d). Alt-Tab, or another renderer, tries again.", asked.x, asked.y);
       return false;
    }
 }

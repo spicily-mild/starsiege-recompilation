@@ -187,7 +187,7 @@ Surface::getTotalSurfaceMemory(const Int32 in_deviceMinorId)
    DDSCAPS ddsCaps;
    ddsCaps.dwCaps = DDSCAPS_VIDEOMEMORY;
 
-   DWORD total, free;
+   DWORD total = 0xffffffff, free = 0;   // D3D5 release 2: a refused call leaves them; no size is ruled out then
    HRESULT result = 
       pDD2Vector[in_deviceMinorId]->GetAvailableVidMem(&ddsCaps, &total, &free);
    AssertWarn(result == DD_OK, avar("Error getting avail texmem: %s",
@@ -230,7 +230,10 @@ Surface::Surface(Int32 in_deviceMinorId)
    vertexAlpher(setShadeNone),
    hazeSource(GFX_HAZE_NONE),
    alphaSource(GFX_ALPHA_NONE),
-   numQueueVerts(0)
+   numQueueVerts(0),
+   d3d5Dead(false),        // D3D5 release 2
+   d3d5Lost(false),
+   d3d5InScene(false)
 {
    functionTable = &direct3d_table;
 
@@ -261,14 +264,17 @@ Surface::~Surface()
    }
    pPalette = NULL;
 
+   // D3D5 release 2: the caches themselves. pTextureCache/pHandleCache are NULL while the surface is unlocked, so Dynamix's
+   //  delete of those freed nothing and every texture stayed behind at each Alt-Tab. The texture cache goes first: its
+   //  textures belong to the device released below, and the handle cache asks it (getTextureCacheAlways) when flushed.
    if (_pTextureCache != NULL) {
-      delete pTextureCache;
+      delete _pTextureCache;
       _pTextureCache = NULL;
       pTextureCache = NULL;
    }
 
    if (_pHandleCache != NULL) {
-      delete pHandleCache;
+      delete _pHandleCache;
       _pHandleCache = NULL;
       pHandleCache = NULL;
    }
@@ -285,7 +291,7 @@ Surface::~Surface()
       pViewport = NULL;
    }
 
-   if (pD3DDevice2Vector[deviceMinorId] != NULL) {
+   if (d3d5Dead == false && pD3DDevice2Vector[deviceMinorId] != NULL) {
       pD3DDevice2Vector[deviceMinorId]->Release();
       pD3DDevice2Vector[deviceMinorId] = NULL;
    }
@@ -295,10 +301,13 @@ Surface::~Surface()
       pZBuffer->Release();
       pZBuffer = NULL;
    }
+   if (pDDBack != NULL) {   // D3D5 release 2: GetAttachedSurface and QueryInterface gave this object its own reference
+      pDDBack->Release();
+      pDDBack = NULL;
+   }
    if (pDDFront != NULL) {
       pDDFront->Release();
       pDDFront = NULL;
-      pDDBack = NULL;
    }
 
 }
@@ -338,6 +347,10 @@ d3d5CountDraw(const HRESULT in_result)
 void 
 Surface::flip()
 {
+   if (d3d5Dead == true) {   // D3D5 release 2: nothing to show
+      d3d5AlphaBlend = 0.0f;
+      return;
+   }
    AssertFatal(pDDFront != NULL, "Error, no flipping surface");
    AssertWarn(lockCount == 0,
               "Flipping locked surface, EndScene likely not called...");
@@ -361,7 +374,7 @@ Surface::flip()
 
    // D3D5: the full-screen tint over the whole frame, as OpenGL::Surface::flip:
    //  SRCALPHA/INVSRCALPHA, untextured, no z, no key, no fog; its own scene (the frame's ended at _unlock)
-   if (d3d5AlphaBlend != 0.0f && pD3DDevice2Vector[deviceMinorId] != NULL &&
+   if (d3d5AlphaBlend != 0.0f && d3d5Lost == false && pD3DDevice2Vector[deviceMinorId] != NULL &&
        pD3DDevice2Vector[deviceMinorId]->BeginScene() == D3D_OK) {
       set2dPrimitiveState();
       setZEnable(GFX_NO_ZTEST, true);
@@ -448,8 +461,13 @@ Surface::flip()
 void
 Surface::d3d5RestoreLost()
 {
-   if (pDDFront->Restore() != DD_OK)
+   if (d3d5Dead == true)
       return;
+   if (pDDFront->Restore() != DD_OK) {
+      d3d5Lost = true;   // D3D5 release 2: no texture is loaded and nothing drawn until it succeeds
+      return;
+   }
+   d3d5Lost = false;
    HRESULT back = pDDBack->Restore();   // the back buffer belongs to the flip chain: an error here is no failure
    HRESULT z    = pZBuffer->Restore();
    flushTextureCache();
@@ -534,6 +552,11 @@ Surface::_setPalette(GFXPalette *lpPalette, Int32, Int32, bool)
    if (!lpPalette)
       return true;
 
+   if (d3d5Dead == true) {   // D3D5 release 2: kept for the next surface (the canvas asks getPalette())
+      pPalette = lpPalette;
+      return true;
+   }
+
    AssertFatal(pDD2Vector[deviceMinorId] != NULL, "Error, no DD2 Device...");
 
    // Create a directdraw palette...
@@ -544,8 +567,14 @@ Surface::_setPalette(GFXPalette *lpPalette, Int32, Int32, bool)
                                                              &pTempDDPalette,
                                                              NULL);
    AssertWarn(result == DD_OK, "Unable to create a DD palette object...");
+#if 0 //D3D5 release 2: the surface stayed without the game's palette and the next clear read through NULL. Only an 8-bit
+      // texture format needs the DirectDraw palette; everything else reads the colours from lpPalette.
    if (result != DD_OK)
       return false;
+#else
+   if (result != DD_OK)
+      pTempDDPalette = NULL;
+#endif
 
    // Release any old palettes lying around...
    //
@@ -601,6 +630,7 @@ Surface::_lock(const GFXLockMode in_lockMode)
    if (lockCount == 1) {
       // Since we draw ALL prims as polys, we need to begin the scene here...
       //
+#if 0 //D3D5 release 2: a refused Restore was not looked at, and the frame was drawn on lost surfaces
       HRESULT result = pD3DDevice2Vector[deviceMinorId]->BeginScene();
       if (result == DDERR_SURFACELOST) {
          AssertWarn(result == D3D_OK, avar("BeginScene try1: %s", D3DAppErrorToString(result)));
@@ -611,6 +641,24 @@ Surface::_lock(const GFXLockMode in_lockMode)
          result = pD3DDevice2Vector[deviceMinorId]->BeginScene();
       }
       AssertWarn(result == D3D_OK, avar("BeginScene: %s", D3DAppErrorToString(result)));
+#else
+      if (d3d5Lost == true)
+         d3d5RestoreLost();
+      HRESULT result = DDERR_SURFACELOST;
+      if (d3d5NoDraw() == false) {
+         result = pD3DDevice2Vector[deviceMinorId]->BeginScene();
+         if (result == DDERR_SURFACELOST) {
+            d3d5RestoreLost();
+            if (d3d5Lost == false) {
+               result = pD3DDevice2Vector[deviceMinorId]->BeginScene();
+               if (result == DDERR_SURFACELOST)
+                  d3d5Lost = true;
+            }
+         }
+      }
+      // any answer but "lost" is drawn on and ended, as before: a scene the device still held open is closed by that
+      d3d5InScene = (result != DDERR_SURFACELOST);
+#endif
    }
 
    pTextureCache = _pTextureCache;
@@ -628,8 +676,11 @@ Surface::_unlock()
    //  we check agaist 0...
    //
    if (lockCount == 0) {
-      HRESULT result = pD3DDevice2Vector[deviceMinorId]->EndScene();
-      AssertWarn(result == D3D_OK, avar("EndScene: %s", D3DAppErrorToString(result)));
+      if (d3d5InScene == true) {   // D3D5 release 2: only the scene _lock began
+         HRESULT result = pD3DDevice2Vector[deviceMinorId]->EndScene();
+         AssertWarn(result == D3D_OK, avar("EndScene: %s", D3DAppErrorToString(result)));
+         d3d5InScene = false;
+      }
 
       pTextureCache = NULL;
       pHandleCache  = NULL;
@@ -730,6 +781,8 @@ Surface::init(HWND hWnd)
       //
       if (D3DDevDescVector[i].valid == true)
          pDDNameVector[i] = NULL;
+      else
+         D3DDevDescVector[i].devName = NULL;   // D3D5 release 2: the name is pDDNameVector's alone; free() deleted it twice
    }
 
    // Should be done.  At this point, the following structures should be
@@ -764,6 +817,9 @@ ErrorDDInitialized:
       pDD2Vector[j] = NULL;
    }
    pDD2Vector.clear();
+   for (j = 0; j < pDDNameVector.size(); j++)   // D3D5 release 2
+      delete [] pDDNameVector[j];
+   pDDNameVector.clear();
 
 // Error target after DDRAW.DLL is loaded
 ErrorLibraryLoaded:
@@ -1134,6 +1190,7 @@ Surface::create(HWND hWnd, Int32 in_width, Int32 in_height, Int32 deviceMinorId)
    result = pD3D2Vector[deviceMinorId]->CreateDevice(devGUID,
                                                      pTSurface,
                                                      &pTempDevice2);
+   pTSurface->Release();   // D3D5 release 2: QueryInterface's reference; the back buffer was never given back
    if (result != S_OK) {
       delete pRetSurf;
       return NULL;
@@ -1243,6 +1300,28 @@ Surface::create(HWND hWnd, Int32 in_width, Int32 in_height, Int32 deviceMinorId)
    return pRetSurf;
 }
 
+// D3D5 release 2: stands in when the card refuses the display mode or any part of the surface (renderer chosen, Alt-Enter,
+//  back from Alt-Tab). The stock canvas writes the gamma through getSurface() without a test (0x59b9d3) and ended the
+//  game there. The next enable (Alt-Tab again, another renderer or size) deletes it and asks the card again.
+GFXSurface*
+Surface::d3d5CreateDead(Int32 in_deviceMinorId, Int32 in_width, Int32 in_height)
+{
+   Surface* pDead = new Surface(in_deviceMinorId);
+   pDead->d3d5Dead      = true;
+   pDead->surfaceWidth  = pDead->d3d5DisplayW = in_width;
+   pDead->surfaceHeight = pDead->d3d5DisplayH = in_height;
+   pDead->surfaceStride = in_width * 2;
+   memset(&pDead->renderState, 0, sizeof(pDead->renderState));
+   pDead->_pHandleCache  = new HandleCache(4096, pDead);
+   pDead->_pTextureCache = new TextureCache(4096, NULL);
+   RectI clipRect;
+   clipRect.upperL.x = 0; clipRect.upperL.y = 0;
+   clipRect.lowerR.x = in_width;
+   clipRect.lowerR.y = in_height;
+   pDead->setClipRect(&clipRect);
+   return pDead;
+}
+
 //------------------------------------------------------------------------------
 // NAME 
 //    void 
@@ -1259,6 +1338,11 @@ Surface::emitPoly(const bool  in_bitmapOverride,
                   const DWORD in_bitmapKey)
 {
    AssertFatal(numVerticesEmitted >= 3, "Error, not enough vertices...");
+
+   if (d3d5NoDraw() == true) {   // D3D5 release 2
+      numVerticesEmitted = 0;
+      return;
+   }
 
    GFXMetrics.incEmittedPolys();
 
@@ -1282,6 +1366,10 @@ Surface::emitPoly(const bool  in_bitmapOverride,
          key = in_bitmapKey;
          clamp = true;
       } else {
+         if (pEntry == NULL) {   // D3D5 release 2: no texture was ever set
+            numVerticesEmitted = 0;
+            return;
+         }
          key = DWORD(pEntry->bmp);
          clamp = pEntry->clamp;
       }
@@ -1305,6 +1393,8 @@ Surface::emitTwoPassPoly()
 {
    D3DTLVERTEX lmapVertBuff[MAX_NUM_VERTICES];
    HandleCacheEntry* pEntry = _pHandleCache->getCurrEntry();
+   if (pEntry == NULL)   // D3D5 release 2
+      return;
 
    // Copy and Scale vertices...
    //
@@ -1459,6 +1549,13 @@ Surface::emitTexturePoly(DWORD      in_key,
 {
    HandleCacheEntry* pEntry = _pHandleCache->getCurrEntry();
 
+   // D3D5 release 2: no bitmap, or one without texels: nothing is drawn
+   {
+      const GFXBitmap* pBM = (const GFXBitmap*)in_key;
+      if (pBM == NULL || (pBM->pMipBits[0] == NULL && pBM->pBits == NULL))
+         return;
+   }
+
    // Scale vertices...
    //
    if (in_bitmapOverride == false) {
@@ -1514,6 +1611,8 @@ Surface::emitTexturePoly(DWORD      in_key,
             _pTextureCache->downloadAlphaBitmap(this, pBM, key);
          else
             pTextureCache->downloadBitmap(this, pBM, key);
+         if (_pTextureCache->hasCurrentTexture() == false)
+            return;   // D3D5 release 2: the device gave no texture for it
       }
    }
 #endif
@@ -1703,6 +1802,7 @@ Surface::set2dPrimitiveState()
 void
 Surface::emitLine()
 {
+   if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_LINELIST,
@@ -1731,6 +1831,7 @@ Surface::emitLine()
 void
 Surface::emitRect2d()
 {
+   if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
    if (constantAlpha != 1.0f) {
       const bool inv = isAlphaInverted();
@@ -1753,6 +1854,7 @@ Surface::emitRect2d()
 void 
 Surface::emitPoint()
 {
+   if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_POINTLIST,
@@ -1784,6 +1886,8 @@ Surface::emitPoint()
 void 
 Surface::clearScreen(DWORD in_color)
 {
+   if (d3d5NoDraw() == true || pPalette == NULL)   // D3D5 release 2
+      return;
    AssertFatal(pPalette != NULL, "Error, no palette on surface!");
    AssertFatal(in_color >= 0 && in_color <= 255,
                "Error, invalid color in ClearScreen");
@@ -1880,6 +1984,8 @@ Surface::clearScreen(DWORD in_color)
 void 
 Surface::clearZBuffer()
 {
+   if (d3d5NoDraw() == true)   // D3D5 release 2
+      return;
    AssertFatal(pViewport != NULL, "Error, cannot clear without a viewport...");
 
    D3DRECT dummyRect;
@@ -1960,9 +2066,12 @@ Surface::setDisplayMode(Int32 in_width, Int32 in_height,
                                                          in_bitDepth, 0, 0);
 	AssertWarn(result == DD_OK,
               "Direct3D::Surface::setDisplayMode: Error setting display mode");
-	if ( result != DD_OK )
+	if ( result != DD_OK ) {
+      // D3D5 release 2: exclusive full screen without a mode is given up again, or the desktop stays blocked
+      pDD2Vector[in_deviceMinorId]->SetCooperativeLevel(D3DSurfaceHWnd, DDSCL_NORMAL);
       return false;
-   
+   }
+
    modeWidth  = in_width;
    modeHeight = in_height;
    modeDepth  = in_bitDepth;

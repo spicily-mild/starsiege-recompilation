@@ -386,6 +386,23 @@ TextureCache::unloadEntry(TextureCacheEntry* io_pEntry)
 }
 
 
+// D3D5 release 2: gives back an entry whose texture could not be loaded; it is not in the cache yet
+void 
+TextureCache::d3d5DropEntry(TextureCacheEntry* io_pEntry)
+{
+   io_pEntry->d3dTexHandle = NULL;
+   if (io_pEntry->pTexture != NULL) io_pEntry->pTexture->Release();
+   if (io_pEntry->pSurface != NULL) io_pEntry->pSurface->Release();
+   io_pEntry->pTexture = NULL;
+   io_pEntry->pSurface = NULL;
+   GFXMetrics.incReleasedTextures();
+   io_pEntry->key      = DWORD(0);
+   io_pEntry->pCreator = NULL;
+   releaseEntry(io_pEntry);
+   pCurrentTexture = NULL;
+}
+
+
 //------------------------------------------------------------------------------
 // NAME 
 //    void TextureCache::setPalette(GFXPalette* pGFXPalette,
@@ -412,7 +429,8 @@ TextureCache::setPalette(GFXPalette*         io_pGFXPalette,
    if (pDDPalette != NULL)
       pDDPalette->Release();
    pDDPalette = io_pDDPalette;
-   pDDPalette->AddRef();
+   if (pDDPalette != NULL)   // D3D5 release 2
+      pDDPalette->AddRef();
 
    // Let the TextureMungers know that the palette has changed...
    //
@@ -466,6 +484,7 @@ TextureCache::getD3DTexture(const Surface*        in_pSurface,
             AssertFatal(0, avar("Unable to create texture surface.  UnloadifFailed: %s.  Error: %s",
                                 (in_unloadIfFailed == true) ? "true" : "false",
                                 D3DAppErrorToString(result)));
+            break;   // D3D5 release 2: was an endless loop (no memory left, or a size the device refuses)
          }
       }
       if (result != DD_OK) break;
@@ -578,6 +597,8 @@ TextureCache::getBucketTexture(const Surface*        in_pSurface,
    BucketSurface& rWorking = m_sysmemCache[in_type][leastIndex];
    if (rWorking.pTexture != NULL) rWorking.pTexture->Release();
    if (rWorking.pSurface != NULL) rWorking.pSurface->Release();
+   rWorking.pTexture = NULL;   // D3D5 release 2: a failed create below must not release them again
+   rWorking.pSurface = NULL;
    GFXMetrics.incReleasedTextures();
 
    // Now create the new surface...
@@ -587,6 +608,11 @@ TextureCache::getBucketTexture(const Surface*        in_pSurface,
                                 &rWorking.pTexture,
                                 false);
    AssertFatal(success == true, "error creating bucket surface...");
+   if (success == false) {   // D3D5 release 2
+      rWorking.widthHeight = 0x80000000;
+      rWorking.lastUsed    = -1;
+      return false;
+   }
 
    // If necessary, attach the palette to the texture...
    //
@@ -669,10 +695,18 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
 
    Surface* pSurface      = (Surface*)io_pSurface;
    Int32    deviceMinorId = pSurface->deviceMinorId;
+   if (pSurface->d3d5NoDraw() == true) {   // D3D5 release 2: no device, or its memory is away
+      pCurrentTexture = NULL;
+      return;
+   }
 
    Int32 width     = io_pTexture->getWidth();
    Int32 height    = io_pTexture->getHeight();
    Int32 mipLevels = 1; //io_pTexture->detailLevels;
+   if (width <= 0 || height <= 0) {   // D3D5 release 2: NearestPow has no answer for these
+      pCurrentTexture = NULL;
+      return;
+   }
    // D3D5: the bitmap's own mip levels, as OpenGL's dumpOGLTexture* (gOGLTx.cpp).  Off unless
    //  $pref::D3D::MipMaps is set: which mip filter the driver or wrapper really applies cannot be read from the
    //  code.  Only power-of-two bitmaps whose rows have no padding, never a colour-keyed
@@ -726,6 +760,10 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
                                    &pD3DTextureSrc,
                                    io_pMunger->getTextureType());
    AssertFatal(success == true, "Error Getting Source texture, how to handle? DMM");
+   if (success == false) {   // D3D5 release 2: no texture
+      pCurrentTexture = NULL;
+      return;
+   }
 
    // Get the video memory destination texture
    //
@@ -734,6 +772,8 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
    ddsd.ddsCaps.dwCaps |= DDSCAPS_VIDEOMEMORY | DDSCAPS_ALLOCONLOAD;
    scavengeTextureEntry(pSurface, pEntry,
                         io_pMunger, &ddsd);
+   if (pEntry == NULL)   // D3D5 release 2: no texture
+      return;
 
    // If necessary, attach the palette to the texture...
    //
@@ -824,6 +864,8 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
       } else {
          AssertFatal(0, avar("Bogus!  Couldn't get a texture into the cache!  %p (%p): %s",
                              pEntry->pTexture, pEntry->agePrev, D3DAppErrorToString(result)));
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
@@ -833,8 +875,9 @@ TextureCache::_bmDownload(GFXSurface*      io_pSurface,
          pEntry->pTexture->GetHandle(Surface::pD3DDevice2Vector[deviceMinorId],
                                      &tempTexHandle);
       } else {
-         releaseEntry(pEntry);
          AssertFatal(0, "Unable to get a texture handle, what to do?");
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
@@ -890,6 +933,15 @@ TextureCache::_bmDownload(GFXSurface*            io_pSurface,
 
    Surface* pSurface      = (Surface*)io_pSurface;
    Int32    deviceMinorId = pSurface->deviceMinorId;
+   if (pSurface->d3d5NoDraw() == true) {   // D3D5 release 2: no device, or its memory is away
+      pCurrentTexture = NULL;
+      return;
+   }
+
+   if (in_size <= 0 || in_size > 256) {   // D3D5 release 2: the size of pCallBackBuffer
+      pCurrentTexture = NULL;
+      return;
+   }
 
    DDSURFACEDESC ddsd;
    io_pMunger->getSurfDesc(&ddsd);
@@ -912,6 +964,10 @@ TextureCache::_bmDownload(GFXSurface*            io_pSurface,
                                    &pD3DTextureSrc,
                                    io_pMunger->getTextureType());
    AssertFatal(success == true, "Error Getting Source texture, how to handle? DMM");
+   if (success == false) {   // D3D5 release 2: no texture
+      pCurrentTexture = NULL;
+      return;
+   }
 
    // Get the video memory destination texture
    //
@@ -920,6 +976,8 @@ TextureCache::_bmDownload(GFXSurface*            io_pSurface,
    ddsd.ddsCaps.dwCaps |= DDSCAPS_VIDEOMEMORY | DDSCAPS_ALLOCONLOAD;
    scavengeTextureEntry(pSurface, pEntry,
                         io_pMunger, &ddsd);
+   if (pEntry == NULL)   // D3D5 release 2: no texture
+      return;
 
    // If necessary, attach the palette to the texture...
    //
@@ -1005,6 +1063,8 @@ TextureCache::_bmDownload(GFXSurface*            io_pSurface,
          unloadOldestTexture();
       } else {
          AssertFatal(0, "Bogus!  Couldn't get a texture into the cache!  How to handle?");
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
@@ -1014,8 +1074,9 @@ TextureCache::_bmDownload(GFXSurface*            io_pSurface,
          pEntry->pTexture->GetHandle(Surface::pD3DDevice2Vector[deviceMinorId],
                                      &tempTexHandle);
       } else {
-         releaseEntry(pEntry);
          AssertFatal(0, "Unable to get a texture handle, what to do?");
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
@@ -1207,6 +1268,12 @@ TextureCache::scavengeTextureEntry(const Surface*      in_pSurface,
                                 true);
    AssertFatal(success == true,
                "Error Getting Destination texture, how to handle? DMM");
+   if (success == false) {   // D3D5 release 2: the caller draws nothing
+      releaseEntry(out_pEntry);
+      out_pEntry      = NULL;
+      pCurrentTexture = NULL;
+      return;
+   }
 
    out_pEntry->pSurface = pDDSurface2;
    out_pEntry->pTexture = pD3DTexture;
@@ -1228,6 +1295,10 @@ TextureCache::downloadLightMap(GFXSurface*        io_pSurface,
 
    Surface* pSurface      = (Surface*)io_pSurface;
    Int32    deviceMinorId = pSurface->deviceMinorId;
+   if (pSurface->d3d5NoDraw() == true) {   // D3D5 release 2: no device, or its memory is away
+      pCurrentTexture = NULL;
+      return;
+   }
 
    Int32 width     = NearestPow(io_pLightmap->size.x);
    Int32 height    = NearestPow(io_pLightmap->size.y);
@@ -1254,6 +1325,10 @@ TextureCache::downloadLightMap(GFXSurface*        io_pSurface,
                                    pTexTranslator->pLightMunger->getTextureType());
    AssertFatal(success == true,
                "Error Getting Source texture, how to handle? DMM");
+   if (success == false) {   // D3D5 release 2: no texture
+      pCurrentTexture = NULL;
+      return;
+   }
 
    // Get the video memory destination texture
    //
@@ -1262,6 +1337,8 @@ TextureCache::downloadLightMap(GFXSurface*        io_pSurface,
    TextureCacheEntry* pEntry = NULL;
    scavengeTextureEntry(pSurface, pEntry,
                         pTexTranslator->pLightMunger, &ddsd);
+   if (pEntry == NULL)   // D3D5 release 2: no texture
+      return;
 
    // Call the texture translator
    //
@@ -1313,6 +1390,8 @@ TextureCache::downloadLightMap(GFXSurface*        io_pSurface,
       } else {
          AssertFatal(0, avar("Couldn't get a texture in the cache! %s",
                              D3DAppErrorToString(result)));
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
@@ -1322,8 +1401,9 @@ TextureCache::downloadLightMap(GFXSurface*        io_pSurface,
          pEntry->pTexture->GetHandle(Surface::pD3DDevice2Vector[deviceMinorId],
                                      &tempTexHandle);
       } else {
-         releaseEntry(pEntry);
          AssertFatal(0, "Unable to get a texture handle, what to do?");
+         d3d5DropEntry(pEntry);   // D3D5 release 2: was an endless loop
+         return;
       }
    }
 
