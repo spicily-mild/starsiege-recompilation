@@ -15,6 +15,7 @@
 #include "fn_table.h"
 #include "gdmanag.h"
 #include "gfxmetrics.h"
+#include "console.h"      // D3D5 release 3: $pref::D3D::ShellFullRes
 
 #include "g_bitmap.h"
 #include "gD3DSfc.h"
@@ -218,6 +219,7 @@ Surface::Surface(Int32 in_deviceMinorId)
    d3d5AlphaBlend(0.0f),   // D3D5
    d3d5DisplayW(0),        // D3D5
    d3d5DisplayH(0),
+   d3d5Scaled(false),      // D3D5 release 3 (menus)
    isFogEnabled(false),
    isZEnabled(false),
    isShadeEnabled(false),
@@ -402,6 +404,7 @@ Surface::flip()
          quad[i].tu       = D3DVALUE(0.0f);
          quad[i].tv       = D3DVALUE(0.0f);
       }
+      d3d5MapVerts(quad, 4, 0.0f);   // D3D5 release 3
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DVT_TLVERTEX,
                                                       (void*)quad, 4, D3DDP_DONOTCLIP);
       pD3DDevice2Vector[deviceMinorId]->EndScene();
@@ -413,14 +416,13 @@ Surface::flip()
    //  keeps its content (Blt, no swap)
    if (surfaceWidth != d3d5DisplayW || surfaceHeight != d3d5DisplayH) {
       Int32 dw = d3d5DisplayW, dh = d3d5DisplayH;
-      Int32 w  = dw, h = (dw * surfaceHeight) / surfaceWidth;
-      if (h > dh) {
-         h = dh;
-         w = (dh * surfaceWidth) / surfaceHeight;
-      }
       RECT dst, src, bar;
-      SetRect(&dst, (dw - w) / 2, (dh - h) / 2, (dw - w) / 2 + w, (dh - h) / 2 + h);
-      SetRect(&src, 0, 0, surfaceWidth, surfaceHeight);
+      d3d5CalcArea(&dst);
+      Int32 w = dst.right - dst.left, h = dst.bottom - dst.top;
+      if (d3d5Scaled == true)   // D3D5 release 3: drawn there at the display's resolution already; copied as it is
+         src = dst;
+      else
+         SetRect(&src, 0, 0, surfaceWidth, surfaceHeight);
       DDBLTFX fx;
       memset(&fx, 0, sizeof(fx));
       fx.dwSize      = sizeof(fx);
@@ -475,6 +477,33 @@ Surface::d3d5RestoreLost()
            z == DD_OK ? "ok" : D3DAppErrorToString(z));
 }
 
+// D3D5: menus; its own function since release 3: the largest centred area of the display with the frame's aspect
+void
+Surface::d3d5CalcArea(RECT* out_area) const
+{
+   Int32 dw = d3d5DisplayW, dh = d3d5DisplayH;
+   Int32 w  = dw, h = (dw * surfaceHeight) / surfaceWidth;
+   if (h > dh) {
+      h = dh;
+      w = (dh * surfaceWidth) / surfaceHeight;
+   }
+   SetRect(out_area, (dw - w) / 2, (dh - h) / 2, (dw - w) / 2 + w, (dh - h) / 2 + h);
+}
+
+// D3D5 release 3 (menus): the vertices from the shell's units to the display's pixels. in_add: 0.5 for corners that carry
+//  the half pixel, -0.5 (bitmaps), 0 for plain edges. Not rounded to whole pixels: a clipped redraw would then pick other
+//  texels than the full draw did.
+void
+Surface::d3d5MapVerts(D3DTLVERTEX* io_pVerts, const Int32 in_num, const float in_add) const
+{
+   if (d3d5Scaled == false)
+      return;
+   for (Int32 i = 0; i < in_num; i++) {
+      io_pVerts[i].sx = D3DVALUE((io_pVerts[i].sx + in_add) * d3d5ScaleX + d3d5OriginX);
+      io_pVerts[i].sy = D3DVALUE((io_pVerts[i].sy + in_add) * d3d5ScaleY + d3d5OriginY);
+   }
+}
+
 // D3D5: the size the game draws at (getWidth/getHeight, viewport, clip rect) on a flip chain of the
 //  display's size; a size other than the display's is scaled at flip.  GFXD3DDevice::setResolution calls it with the
 //  shell's 640x480 while the display mode stays the desktop size, and with the display size again for the game.
@@ -490,21 +519,36 @@ Surface::d3d5SetLogicalSize(Int32 in_width, Int32 in_height)
    surfaceWidth  = in_width;
    surfaceHeight = in_height;
 
+   // D3D5 release 3 (menus): $pref::D3D::ShellFullRes, read when the size changes (back from a mission, a new surface);
+   //  false = release 2: drawn at 640x480, stretched at flip
+   d3d5Scaled = (in_width != d3d5DisplayW || in_height != d3d5DisplayH) &&
+                (Console == NULL || Console->getBoolVariable("$pref::D3D::ShellFullRes", true));
+   if (d3d5Scaled == true) {
+      d3d5CalcArea(&d3d5Area);
+      d3d5ScaleX  = float(d3d5Area.right  - d3d5Area.left) / float(in_width);
+      d3d5ScaleY  = float(d3d5Area.bottom - d3d5Area.top)  / float(in_height);
+      d3d5OriginX = float(d3d5Area.left) - 0.5f - 1.0f / 64.0f;
+      d3d5OriginY = float(d3d5Area.top)  - 0.5f - 1.0f / 64.0f;
+   }
+   const Int32 viewWidth  = d3d5Scaled ? d3d5DisplayW : in_width;
+   const Int32 viewHeight = d3d5Scaled ? d3d5DisplayH : in_height;
+
    D3DVIEWPORT2 vp;
    memset(&vp, 0, sizeof(vp));
    vp.dwSize       = sizeof(D3DVIEWPORT2);
    vp.dwX          = 0;
    vp.dwY          = 0;
-   vp.dwWidth      = in_width;
-   vp.dwHeight     = in_height;
+   vp.dwWidth      = viewWidth;
+   vp.dwHeight     = viewHeight;
    vp.dvClipX      = 0.0f;
    vp.dvClipY      = 0.0f;
-   vp.dvClipWidth  = D3DVALUE(in_width);
-   vp.dvClipHeight = D3DVALUE(in_height);
+   vp.dvClipWidth  = D3DVALUE(viewWidth);
+   vp.dvClipHeight = D3DVALUE(viewHeight);
    vp.dvMinZ       = D3DVALUE(0.0f);
    vp.dvMaxZ       = D3DVALUE(1.0f);
    HRESULT result = (pViewport != NULL) ? pViewport->SetViewport2(&vp) : DDERR_GENERIC;
-   d3d5Log("logical size %d x %d on a %d x %d display%s", in_width, in_height, d3d5DisplayW, d3d5DisplayH,
+   d3d5Log("logical size %d x %d on a %d x %d display%s%s", in_width, in_height, d3d5DisplayW, d3d5DisplayH,
+           d3d5Scaled ? ", drawn at the display's resolution" : "",
            result == D3D_OK ? "" : ": SetViewport2 FAILED");
 
    // the whole back buffer black once, so nothing of the larger frame stays beside a smaller one
@@ -1345,6 +1389,7 @@ Surface::emitPoly(const bool  in_bitmapOverride,
    }
 
    GFXMetrics.incEmittedPolys();
+   d3d5MapVerts(pD3DTLVertexBuffer, numVerticesEmitted, in_bitmapOverride ? 0.5f : 0.0f);   // D3D5 release 3
 
    GFXFillMode useFillMode;
    if (in_bitmapOverride == true)
@@ -1799,11 +1844,63 @@ Surface::set2dPrimitiveState()
    setFogEnable(false, true);
 }
 
+// D3D5 release 3 (menus): a line as the squares its 640x480 pixels are on the screen, both end pixels included: one
+//  rectangle for each run of pixels in a row (a straight line is one). A line primitive would be one screen pixel thin.
+void
+Surface::d3d5ScaledLine()
+{
+   enum { RUNS = 16 };
+   const D3DTLVERTEX model = pD3DTLVertexBuffer[0];
+   Int32 x0 = Int32(pD3DTLVertexBuffer[0].sx), y0 = Int32(pD3DTLVertexBuffer[0].sy);
+   Int32 x1 = Int32(pD3DTLVertexBuffer[1].sx), y1 = Int32(pD3DTLVertexBuffer[1].sy);
+   const bool steep = abs(y1 - y0) > abs(x1 - x0);
+   Int32 t;
+   if (steep == true)              { t = x0; x0 = y0; y0 = t;   t = x1; x1 = y1; y1 = t; }   // x = the longer axis
+   if (x1 < x0)                    { t = x0; x0 = x1; x1 = t;   t = y0; y0 = y1; y1 = t; }
+   const Int32 n = x1 - x0, d = y1 - y0;
+
+   Int32 num = 0, runStart = x0, runY = y0;
+   for (Int32 x = x0; x <= x1 + 1; x++) {
+      Int32 y = runY;
+      if (x <= x1 && n > 0) {      // the nearest row; halfway between two, the smaller
+         const Int32 a = 2 * (x - x0) * d - n, b = 2 * n;
+         y = y0 + ((a >= 0) ? (a + b - 1) / b : -((-a) / b));
+      }
+      if (x <= x1 && y == runY)
+         continue;
+      float l = float(runStart), r = float(x), u = float(runY), w = float(runY + 1);
+      if (steep == true) { const float s = l, e = r; l = u; r = w; u = s; w = e; }
+      const float cx[6] = { l, r, r, l, r, l };   // clockwise, as DrawRect_f's
+      const float cy[6] = { u, u, w, u, w, w };
+      D3DTLVERTEX* pV = &pD3DTLVertexBuffer[num * 6];
+      for (Int32 i = 0; i < 6; i++) {
+         pV[i]    = model;
+         pV[i].sx = D3DVALUE(cx[i]);
+         pV[i].sy = D3DVALUE(cy[i]);
+      }
+      num++;
+      runStart = x;
+      runY     = y;
+      if (num == RUNS || x > x1) {
+         d3d5MapVerts(pD3DTLVertexBuffer, num * 6, 0.0f);
+         pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_TRIANGLELIST, D3DVT_TLVERTEX,
+                                                         (void*)pD3DTLVertexBuffer, num * 6, D3DDP_DONOTCLIP);
+         num = 0;
+      }
+   }
+}
+
 void
 Surface::emitLine()
 {
    if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
+   if (d3d5Scaled == true) {   // D3D5 release 3 (menus)
+      d3d5ScaledLine();
+      numVerticesEmitted = 0;
+      GFXMetrics.incRenderedPolys();
+      return;
+   }
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_LINELIST,
                                                       D3DVT_TLVERTEX,
@@ -1829,10 +1926,11 @@ Surface::emitLine()
 //  blend the 3D scene left (ADD = additive rects).
 //------------------------------------------------------------------------------
 void
-Surface::emitRect2d()
+Surface::emitRect2d(const bool in_centred)
 {
    if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
+   d3d5MapVerts(pD3DTLVertexBuffer, numVerticesEmitted, in_centred ? 0.5f : 0.0f);   // D3D5 release 3
    if (constantAlpha != 1.0f) {
       const bool inv = isAlphaInverted();
       setRenderState(D3DRENDERSTATE_SRCBLEND,  inv ? D3DBLEND_INVSRCALPHA : D3DBLEND_SRCALPHA);
@@ -1856,6 +1954,13 @@ Surface::emitPoint()
 {
    if (d3d5NoDraw() == true) { numVerticesEmitted = 0; return; }   // D3D5 release 2
    set2dPrimitiveState();
+   if (d3d5Scaled == true) {   // D3D5 release 3 (menus): the square its 640x480 pixel is on the screen
+      pD3DTLVertexBuffer[1] = pD3DTLVertexBuffer[0];
+      d3d5ScaledLine();
+      numVerticesEmitted = 0;
+      GFXMetrics.incRenderedPolys();
+      return;
+   }
    HRESULT result =
       pD3DDevice2Vector[deviceMinorId]->DrawPrimitive(D3DPT_POINTLIST,
                                                       D3DVT_TLVERTEX,
@@ -1966,6 +2071,8 @@ Surface::clearScreen(DWORD in_color)
    dummyRect.y1 = 0;
    dummyRect.x2 = surfaceWidth;
    dummyRect.y2 = surfaceHeight;
+   if (d3d5Scaled == true)   // D3D5 release 3 (menus)
+      memcpy(&dummyRect, &d3d5Area, sizeof(dummyRect));   // both are left, top, right, bottom
    
    pViewport->Clear(1, &dummyRect, D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER);
 }
@@ -1994,6 +2101,8 @@ Surface::clearZBuffer()
    dummyRect.y1 = 0;
    dummyRect.x2 = surfaceWidth - 1;
    dummyRect.y2 = surfaceHeight - 1;
+   if (d3d5Scaled == true)   // D3D5 release 3 (menus)
+      memcpy(&dummyRect, &d3d5Area, sizeof(dummyRect));
    
    HRESULT result = pViewport->Clear(1, &dummyRect, D3DCLEAR_ZBUFFER);
    AssertWarn(result == D3D_OK, avar("Error clearing ZBuffer: %s",

@@ -48,7 +48,7 @@ TextureMunger::subPaletteSlot(const GFXBitmap* in_pTexture) const
    return 0;
 }
 
-//-------------------------------------- D3D5 release 2 (console): written for the revival, not Dynamix's
+//-------------------------------------- D3D5 release 2: written for the revival, not Dynamix's
 //
 // The bitmap's texels at a mip level.  GFXFont::getCharInfo (g_font.cpp) hands out a bitmap with pBits and no mip
 //  level for a character that is not in the font; a bitmap without a first level is read from pBits.  NULL: none.

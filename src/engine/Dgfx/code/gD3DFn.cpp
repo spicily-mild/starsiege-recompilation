@@ -371,7 +371,7 @@ DrawRect_f(      GFXSurface* io_pSurface,
 
 
 
-// D3D5 release 2 (console): the bitmap GFXFont::getCharInfo (g_font.cpp) gives for a character the font does not
+// D3D5 release 2: the bitmap GFXFont::getCharInfo (g_font.cpp) gives for a character the font does not
 //  have: no mip level (detailLevels 0, pMipBits[0] NULL).  OpenGL's cacheBitmap (gOGLTx.cpp) loads no picture for
 //  it and bitmapDraw (gOGLFn.cpp) draws it untextured: a solid white box, with the constant alpha.  The same here,
 //  without a texture.  getCharInfo does not set the region either (it is the last character's, or whatever the
@@ -388,7 +388,7 @@ d3d5StandInBox(Surface* io_pSfc)
       re = float(cr->lowerR.x + 1);
       be = float(cr->lowerR.y + 1);
    }
-   le -= 0.5f; te -= 0.5f; re -= 0.5f; be -= 0.5f;   // D3D5 fix 10, setupBitmapPoints
+   le -= 0.5f; te -= 0.5f; re -= 0.5f; be -= 0.5f;   // D3D5: as setupBitmapPoints
 
    float alpha = io_pSfc->constantAlpha;
    if (io_pSfc->isAlphaInverted() == true)
@@ -407,7 +407,7 @@ d3d5StandInBox(Surface* io_pSfc)
    for (int j = 0; j < 4; j++)
       io_pSfc->incCurrVertex();
    io_pSfc->setZEnable(io_pSfc->isZEnabled, true);
-   io_pSfc->emitRect2d();
+   io_pSfc->emitRect2d(true);
 }
 
 
@@ -417,7 +417,7 @@ void bitmapDraw(Surface*         io_pSfc,
    // Scale the bitmaps texture coords to the width and height of the bitmap...
    //
    D3DTLVERTEX* pCurr = io_pSfc->getPCurrVertex();
-   // D3D5 release 2 (console): a bitmap without a size draws nothing (NearestPow never ends on a negative size).
+   // D3D5 release 2: a bitmap without a size draws nothing (NearestPow never ends on a negative size).
    //  One without a first mip level is the font's stand-in for a character it does not have (d3d5StandInBox).
    if (in_pBM->getWidth() <= 0 || in_pBM->getHeight() <= 0)
       return;

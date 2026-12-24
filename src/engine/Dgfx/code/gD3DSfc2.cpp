@@ -158,30 +158,43 @@ Surface::drawSurfaceToBitmap(GFXBitmap* io_pBitmap)
       return;   // D3D5 release 2: a lost surface has no memory to copy
 
    // D3D5: a 32-bit mode (X8R8G8B8: bytes B, G, R, X) is copied byte for byte; the loop below is 5-6-5
+   // D3D5 release 3 (menus): one back-buffer pixel for each of the frame's, the one under its centre
+   Int32 fromX = 0, fromY = 0, areaW = surfaceWidth, areaH = surfaceHeight;
+   if (d3d5Scaled == true) {
+      fromX = d3d5Area.left;
+      fromY = d3d5Area.top;
+      areaW = d3d5Area.right  - d3d5Area.left;
+      areaH = d3d5Area.bottom - d3d5Area.top;
+   }
+#define D3D5_SHOT_X(w) (fromX + ((2 * Int32(w) + 1) * areaW) / (2 * surfaceWidth))
+#define D3D5_SHOT_Y(h) (fromY + ((2 * Int32(h) + 1) * areaH) / (2 * surfaceHeight))
    if (ddsdTemp.dwWidth  > DWORD(surfaceWidth))  ddsdTemp.dwWidth  = surfaceWidth;    // D3D5
    if (ddsdTemp.dwHeight > DWORD(surfaceHeight)) ddsdTemp.dwHeight = surfaceHeight;
    if (ddsdTemp.ddpfPixelFormat.dwRGBBitCount == 32) {
       for (unsigned int h = 0; h < ddsdTemp.dwHeight; h++) {
-         UInt8* pSrc = ((UInt8*)ddsdTemp.lpSurface) + (h*ddsdTemp.lPitch);
+         UInt8* pSrc = ((UInt8*)ddsdTemp.lpSurface) + (D3D5_SHOT_Y(h)*ddsdTemp.lPitch);
          for (unsigned int w = 0; w < ddsdTemp.dwWidth; w++) {
-            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 0] = pSrc[w*4 + 0];
-            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 1] = pSrc[w*4 + 1];
-            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 2] = pSrc[w*4 + 2];
+            const Int32 sx = D3D5_SHOT_X(w);
+            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 0] = pSrc[sx*4 + 0];
+            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 1] = pSrc[sx*4 + 1];
+            io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 2] = pSrc[sx*4 + 2];
          }
       }
       pDDFront->Unlock(ddsdTemp.lpSurface);
       return;
    }
    for (unsigned int h = 0; h < ddsdTemp.dwHeight; h++) {
-      UInt16 *pSrc = (UInt16*)(((UInt8*)ddsdTemp.lpSurface) + (h*ddsdTemp.lPitch));
+      UInt16 *pSrc = (UInt16*)(((UInt8*)ddsdTemp.lpSurface) + (D3D5_SHOT_Y(h)*ddsdTemp.lPitch));
       for (unsigned int w = 0; w < ddsdTemp.dwWidth; w++) {
-         UInt16 src = pSrc[w];
+         UInt16 src = pSrc[D3D5_SHOT_X(w)];
 
          io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 0] = (src & 0x1f) << 3;
          io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 1] = ((src >> 5) & 0x3f) << 2;
          io_pBitmap->pBits[(h*surfaceWidth + w)*3 + 2] = (src >> 11) << 3;
       }
    }
+#undef D3D5_SHOT_X
+#undef D3D5_SHOT_Y
    pDDFront->Unlock(ddsdTemp.lpSurface);
 }
 

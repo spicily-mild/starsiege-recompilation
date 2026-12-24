@@ -225,6 +225,16 @@ class Surface : public GFXSurface
    //  smaller: the shell's 640x480 is drawn into the top-left of the back buffer and scaled to the screen at flip
    Int32 d3d5DisplayW;
    Int32 d3d5DisplayH;
+   // D3D5 release 3 (menus): with $pref::D3D::ShellFullRes the shell keeps its 640x480 units, but every vertex is scaled
+   //  just before it is drawn, into the area of the back buffer that flip then copies 1:1. An edge at X in the shell's
+   //  units goes to X * scale + origin; the origin holds Direct3D 5's half pixel (centres on whole numbers) and 1/64
+   //  more, which keeps edges and texel borders off exact pixel centres.
+   bool  d3d5Scaled;
+   RECT  d3d5Area;       // the frame's place on the display (d3d5CalcArea)
+   float d3d5ScaleX, d3d5ScaleY, d3d5OriginX, d3d5OriginY;
+   void  d3d5CalcArea(RECT* out_area) const;
+   void  d3d5MapVerts(D3DTLVERTEX* io_pVerts, const Int32 in_num, const float in_add) const;
+   void  d3d5ScaledLine();
   public:
    void  d3d5SetLogicalSize(Int32 in_width, Int32 in_height);
    Int32 d3d5DisplayWidth() const  { return d3d5DisplayW; }
@@ -344,7 +354,8 @@ class Surface : public GFXSurface
    void         emitLine();
    void         emitPoint();
    void         emitTwoPassHaze();   // D3D5: the haze pass of a two-pass poly, as OpenGL's
-   void         emitRect2d();   // D3D5: DrawRect_f as the OpenGL device's
+   // D3D5: DrawRect_f as the OpenGL device's; in_centred (release 3): the corners carry the half pixel (-0.5)
+   void         emitRect2d(const bool in_centred = false);
 
    static Int32 getNumDevices();
    static bool  describeDevice(int deviceNumber, GFXDeviceDescriptor *dev);
